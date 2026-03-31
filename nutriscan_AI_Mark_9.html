@@ -1,0 +1,2730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NutriScan — AI + FSSAI Compliant Scanner (Offline Ready)</title>
+<link rel="manifest" href="data:application/json;base64,eyJuYW1lIjoiTnV0cmlTY2FuIEFJIiwic2hvcnRfbmFtZSI6Ik51dHJpU2NhbiIsInN0YXJ0X3VybCI6Ii4iLCJkaXNwbGF5Ijoic3RhbmRhbG9uZSIsImJhY2tncm91bmRfY29sb3IiOiIjMDgwYzEwIiwidGhlbWVfY29sb3IiOiIjNGZmZmIwIn0=">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Syne:wght@400;600;700;800&family=Instrument+Serif:ital@0;1&family=Manrope:wght@300;400;500;600&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c10;
+    --surface: #0e1318;
+    --surface2: #141b22;
+    --border: #1e2a34;
+    --accent: #4fffb0;
+    --accent2: #00c9ff;
+    --warn-high: #ff4d6d;
+    --warn-med: #ffa94d;
+    --warn-low: #ffe066;
+    --safe: #4fffb0;
+    --text: #e8f0f7;
+    --muted: #5a7080;
+    --font-display: 'Instrument Serif', serif;
+    --font-heading: 'Syne', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+    --font-body: 'Manrope', sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.5;
+  }
+  .app-shell {
+    width: 100%;
+    max-width: 440px;
+    min-height: 100vh;
+    position: relative;
+    padding-bottom: 40px;
+  }
+  .screen { display: none; padding: 0 0 40px; animation: fadeUp 0.4s ease both; }
+  .screen.active { display: block; }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── STATUS BAR ── */
+  .status-bar {
+    position: fixed;
+    top: 0; left: 50%;
+    transform: translateX(-50%);
+    max-width: 440px; width: 100%;
+    z-index: 1000;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 6px 16px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 1px;
+    transition: all 0.3s;
+  }
+  .status-bar.online { background: rgba(79,255,176,0.1); color: var(--accent); border-bottom: 1px solid rgba(79,255,176,0.15); }
+  .status-bar.offline { background: rgba(255,169,77,0.1); color: var(--warn-med); border-bottom: 1px solid rgba(255,169,77,0.15); }
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    animation: pulse-dot 2s infinite;
+  }
+  .status-bar.online .status-dot { background: var(--accent); }
+  .status-bar.offline .status-dot { background: var(--warn-med); }
+  @keyframes pulse-dot {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* ── HOME ── */
+  .home-hero {
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: stretch;
+    padding: 80px 24px 52px;
+    position: relative; overflow: hidden;
+  }
+  /* Subtle organic blobs in background */
+  .home-hero::before {
+    content: '';
+    position: absolute;
+    top: -60px; right: -100px;
+    width: 340px; height: 340px;
+    border-radius: 62% 38% 55% 45% / 50% 60% 40% 50%;
+    background: radial-gradient(ellipse, rgba(47,110,78,0.22) 0%, transparent 70%);
+    pointer-events: none;
+    animation: blobFloat 8s ease-in-out infinite;
+  }
+  .home-hero::after {
+    content: '';
+    position: absolute;
+    bottom: 80px; left: -80px;
+    width: 260px; height: 260px;
+    border-radius: 40% 60% 45% 55% / 55% 40% 60% 45%;
+    background: radial-gradient(ellipse, rgba(30,80,58,0.18) 0%, transparent 70%);
+    pointer-events: none;
+    animation: blobFloat 11s ease-in-out infinite reverse;
+  }
+  @keyframes blobFloat {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    33% { transform: translateY(-12px) rotate(4deg); }
+    66% { transform: translateY(8px) rotate(-3deg); }
+  }
+  .home-top {
+    margin-bottom: 52px;
+    position: relative;
+  }
+  /* Small handwritten-feel label above title */
+  .home-eyebrow {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: #4a8a68;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+  .home-eyebrow-dot {
+    width: 5px; height: 5px;
+    background: #3dd68c;
+    border-radius: 50%;
+    opacity: 0.7;
+  }
+  .home-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 52px; font-weight: 900;
+    line-height: 1; letter-spacing: -1px;
+    margin-bottom: 4px;
+  }
+  .home-title .title-nutri {
+    color: #f0f8f4;
+  }
+  .home-title .title-scan {
+    color: #4fffb0;
+  }
+
+  /* ── NUTRITION STRIP ── */
+  .nutrition-strip {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .nutr-card {
+    background: rgba(14,22,18,0.8);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 16px;
+    padding: 16px 18px;
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+    transition: border-color 0.2s, transform 0.15s;
+  }
+  .nutr-card:hover { border-color: rgba(61,212,138,0.22); transform: translateY(-1px); }
+  .nutr-card::before {
+    content: '';
+    position: absolute; bottom: -18px; right: -18px;
+    width: 70px; height: 70px;
+    border-radius: 50%;
+    opacity: 0.07;
+  }
+  .nutr-card.protein::before { background: #3dd68c; }
+  .nutr-card.calorie::before { background: #ff8c42; }
+  .nutr-card-label {
+    font-family: var(--font-mono);
+    font-size: 10px; letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #3a5e50;
+    margin-bottom: 8px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .nutr-card-label-dot {
+    width: 4px; height: 4px; border-radius: 50%;
+  }
+  .protein .nutr-card-label-dot { background: #3dd68c; }
+  .calorie .nutr-card-label-dot { background: #ff8c42; }
+  .nutr-card-value {
+    font-family: var(--font-heading);
+    font-size: 30px; font-weight: 700;
+    line-height: 1; letter-spacing: -1px;
+    margin-bottom: 2px;
+  }
+  .protein .nutr-card-value { color: #3dd68c; }
+  .calorie .nutr-card-value { color: #ff8c42; }
+  .nutr-card-unit {
+    font-family: var(--font-body);
+    font-size: 11px; color: #2e4e40;
+    font-weight: 500;
+  }
+  .nutr-card-sub {
+    font-family: var(--font-body);
+    font-size: 10.5px; color: #2a4038;
+    margin-top: 6px;
+    line-height: 1.4;
+  }
+  .nutr-section-label {
+    font-family: var(--font-mono);
+    font-size: 10px; letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #2a4038;
+    margin-bottom: 8px;
+    padding-left: 2px;
+  }
+  .home-tagline {
+    font-family: var(--font-body);
+    font-size: 14px; color: #4a6a60;
+    letter-spacing: 0.2px;
+    font-weight: 400;
+    margin-top: 10px;
+    line-height: 1.5;
+    max-width: 260px;
+  }
+
+  /* Primary scan button — chunky, tactile, not perfect */
+  .btn-scan-primary {
+    display: flex; align-items: center; gap: 14px;
+    width: 100%; padding: 20px 24px;
+    background: linear-gradient(160deg, #38d48a 0%, #27b870 60%, #1faa62 100%);
+    border: none;
+    border-radius: 16px;
+    color: #021208;
+    font-family: var(--font-heading);
+    font-size: 17px; font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    box-shadow: 0 6px 28px rgba(38,184,112,0.28), 0 1px 4px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.15);
+    letter-spacing: 0.1px;
+    margin-bottom: 14px;
+    position: relative;
+    overflow: hidden;
+    text-align: left;
+  }
+  .btn-scan-primary:hover { transform: translateY(-1px); box-shadow: 0 10px 36px rgba(38,184,112,0.38), 0 2px 6px rgba(0,0,0,0.4); }
+  .btn-scan-primary:active { transform: scale(0.99) translateY(0); box-shadow: 0 3px 16px rgba(38,184,112,0.2); }
+  .scan-icon {
+    width: 40px; height: 40px;
+    background: rgba(0,0,0,0.12);
+    border-radius: 11px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    border: 1px solid rgba(0,0,0,0.08);
+  }
+  .btn-scan-label { flex: 1; }
+  .btn-scan-label span {
+    display: block;
+    font-size: 11px; font-weight: 500;
+    opacity: 0.55; margin-top: 2px;
+    letter-spacing: 0.3px;
+    font-family: var(--font-body);
+  }
+
+  /* Menu cards — slightly varied border-radius for human feel */
+  .menu-cards {
+    display: flex; flex-direction: column; gap: 10px;
+    margin-bottom: 14px;
+  }
+  .menu-card {
+    display: flex; align-items: center; gap: 16px;
+    padding: 16px 18px;
+    background: rgba(14,22,18,0.7);
+    border: 1px solid rgba(255,255,255,0.055);
+    cursor: pointer;
+    transition: background 0.18s, border-color 0.18s, transform 0.15s;
+    position: relative;
+  }
+  /* Each card gets slightly different radius — feels hand-made */
+  .menu-card:nth-child(1) { border-radius: 14px 18px 16px 14px; }
+  .menu-card:nth-child(2) { border-radius: 16px 14px 18px 16px; }
+  .menu-card:nth-child(3) { border-radius: 14px 16px 14px 18px; }
+  .menu-card:hover {
+    background: rgba(20,36,28,0.85);
+    border-color: rgba(61,212,138,0.18);
+    transform: translateX(3px);
+  }
+  .menu-card:active { transform: scale(0.99); }
+  .menu-card-icon {
+    width: 48px; height: 48px;
+    border-radius: 13px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .icon-fssai { background: linear-gradient(145deg, #142e1e, #1f4a2e); border: 1px solid rgba(79,255,176,0.1); }
+  .icon-chat  { background: linear-gradient(145deg, #112a1e, #1c3e2c); border: 1px solid rgba(79,255,176,0.08); }
+  .icon-cam   { background: linear-gradient(145deg, #0f2a1c, #183828); border: 1px solid rgba(79,255,176,0.08); }
+  .menu-card-text { flex: 1; }
+  .menu-card-title {
+    font-family: var(--font-heading);
+    font-size: 15px; font-weight: 600;
+    color: #daeee6; margin-bottom: 2px;
+    letter-spacing: 0.05px;
+  }
+  .menu-card-sub {
+    font-family: var(--font-body);
+    font-size: 12px; color: #3d5e50;
+    font-weight: 400;
+  }
+  .menu-card-arrow {
+    color: #2a4a3c; font-size: 20px;
+    transition: transform 0.18s, color 0.18s;
+    font-weight: 300;
+  }
+  .menu-card:hover .menu-card-arrow { transform: translateX(4px); color: #3dd48a; }
+
+  /* Demo button — plaintext feel, understated */
+  .btn-demo {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; padding: 17px;
+    background: transparent;
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 14px;
+    color: #3a5a4c;
+    font-family: var(--font-body);
+    font-size: 14px; font-weight: 500;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s, background 0.2s;
+    letter-spacing: 0.3px;
+  }
+  .btn-demo::before { content: '→'; font-size: 16px; opacity: 0.5; transition: transform 0.2s; }
+  .btn-demo:hover { border-color: rgba(61,212,138,0.2); color: #7abfa0; background: rgba(20,40,30,0.4); }
+  .btn-demo:hover::before { transform: translateX(3px); }
+
+  /* Legacy pills/badges — hidden on new home */
+  .fssai-badge, .home-desc, .pills { display: none; }
+
+  .btn-primary {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; padding: 18px 24px;
+    background: linear-gradient(135deg, var(--accent), #00e096);
+    border: none; border-radius: 16px;
+    color: #050d0a;
+    font-family: var(--font-body);
+    font-size: 16px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s;
+    box-shadow: 0 8px 32px rgba(79,255,176,0.2);
+    letter-spacing: 0.3px;
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 40px rgba(79,255,176,0.35); }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .btn-secondary {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; padding: 16px 24px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-size: 15px; cursor: pointer;
+    transition: all 0.2s; margin-top: 12px;
+  }
+  .btn-secondary:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  .btn-ai {
+    background: linear-gradient(135deg, #b478ff, #00c9ff);
+    color: #050d0a;
+  }
+  .btn-ai:hover { box-shadow: 0 12px 40px rgba(180,120,255,0.35); }
+
+  .btn-db {
+    background: transparent;
+    border: 1px solid rgba(255,169,77,0.3);
+    color: var(--warn-med);
+    margin-top: 12px;
+  }
+  .btn-db:hover { background: rgba(255,169,77,0.05); border-color: var(--warn-med); }
+
+  /* ── HEADER ── */
+  .screen-header {
+    display: flex; align-items: center; gap: 14px;
+    padding: 40px 24px 20px;
+  }
+  .back-btn {
+    width: 40px; height: 40px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; color: var(--text);
+    transition: all 0.2s;
+  }
+  .back-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .screen-title {
+    font-family: var(--font-display);
+    font-size: 24px; font-weight: 700;
+  }
+
+  /* ── CAMERA ── */
+  .camera-section { padding: 0 24px; }
+  .camera-container {
+    width: 100%; aspect-ratio: 4/3;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    position: relative; overflow: hidden;
+    margin-bottom: 16px;
+  }
+  .camera-container video,
+  .camera-container img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    border-radius: 18px;
+  }
+  .camera-placeholder {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 8px;
+    color: var(--muted);
+  }
+  .camera-placeholder .icon { font-size: 48px; opacity: 0.3; }
+  .camera-placeholder .label { font-size: 13px; }
+
+  .camera-controls {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    margin-bottom: 16px;
+  }
+  .cam-btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 14px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 14px;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .cam-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .cam-btn.active { border-color: var(--warn-high); color: var(--warn-high); }
+  .cam-btn.capture {
+    background: linear-gradient(135deg, var(--accent), #00e096);
+    color: #050d0a; font-weight: 600;
+    border: none;
+  }
+  .cam-btn.capture:hover { box-shadow: 0 4px 20px rgba(79,255,176,0.3); }
+
+  .divider {
+    display: flex; align-items: center; gap: 12px;
+    margin: 16px 24px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 11px; letter-spacing: 1px;
+  }
+  .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* ── CHAT ── */
+  .chat-container { padding: 0 24px; }
+  .chat-messages {
+    max-height: 60vh;
+    overflow-y: auto;
+    margin-bottom: 16px;
+    display: flex; flex-direction: column; gap: 12px;
+    padding: 4px 0;
+  }
+  .chat-msg {
+    padding: 14px 16px;
+    border-radius: 16px;
+    font-size: 14px;
+    line-height: 1.6;
+    animation: fadeUp 0.3s ease;
+    max-width: 95%;
+  }
+  .chat-msg.user {
+    background: rgba(79,255,176,0.08);
+    border: 1px solid rgba(79,255,176,0.15);
+    align-self: flex-end;
+    border-bottom-right-radius: 4px;
+  }
+  .chat-msg.ai {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    align-self: flex-start;
+    border-bottom-left-radius: 4px;
+  }
+  .chat-msg.ai-offline {
+    background: var(--surface2);
+    border: 1px solid rgba(255,169,77,0.25);
+    align-self: flex-start;
+    border-bottom-left-radius: 4px;
+  }
+  .chat-msg .ai-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: #b478ff;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .chat-msg .ai-label.offline-label { color: var(--warn-med); }
+  .chat-msg.system {
+    background: rgba(0,201,255,0.05);
+    border: 1px solid rgba(0,201,255,0.15);
+    align-self: center;
+    text-align: center;
+    font-size: 12px;
+    color: var(--accent2);
+    max-width: 100%;
+  }
+  .chat-msg img {
+    max-width: 100%;
+    border-radius: 12px;
+    margin-top: 8px;
+  }
+  .severity-badge {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    margin: 2px 4px 2px 0;
+  }
+  .badge-high { background: rgba(255,77,109,0.12); color: var(--warn-high); }
+  .badge-med  { background: rgba(255,169,77,0.12); color: var(--warn-med); }
+  .badge-low  { background: rgba(255,224,102,0.12); color: var(--warn-low); }
+  .badge-safe { background: rgba(79,255,176,0.1); color: var(--accent); }
+
+  .chat-input-row {
+    display: flex; gap: 10px; align-items: flex-end;
+    padding-bottom: 20px;
+  }
+  .chat-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 14px;
+    padding: 14px 16px;
+    outline: none; resize: none;
+    min-height: 48px; max-height: 120px;
+    transition: border-color 0.2s;
+  }
+  .chat-input:focus { border-color: var(--accent); }
+  .chat-input::placeholder { color: var(--muted); }
+
+  .send-btn {
+    width: 48px; height: 48px;
+    background: linear-gradient(135deg, var(--accent), #00e096);
+    border: none; border-radius: 14px;
+    color: #050d0a;
+    font-size: 20px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+  .send-btn:hover { transform: scale(1.05); }
+  .send-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .quick-actions {
+    display: flex; gap: 8px; flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .quick-btn {
+    font-size: 12px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: var(--font-mono);
+  }
+  .quick-btn:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  /* ── TYPING INDICATOR ── */
+  .typing-indicator {
+    display: flex; align-items: center; gap: 4px;
+    padding: 10px 16px;
+  }
+  .typing-indicator span {
+    width: 8px; height: 8px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: bounce 1.4s infinite;
+    opacity: 0.4;
+  }
+  .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce {
+    0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+    40% { transform: translateY(-6px); opacity: 1; }
+  }
+
+  /* ── DATABASE BROWSER ── */
+  .db-section { padding: 0 24px; }
+  .db-search {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 14px;
+    padding: 14px 16px;
+    outline: none;
+    margin-bottom: 16px;
+    transition: border-color 0.2s;
+  }
+  .db-search:focus { border-color: var(--accent); }
+  .db-search::placeholder { color: var(--muted); }
+
+  .db-stats {
+    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;
+    margin-bottom: 20px;
+  }
+  .db-stat {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    text-align: center;
+  }
+  .db-stat .num {
+    font-family: var(--font-display);
+    font-size: 24px;
+    font-weight: 700;
+  }
+  .db-stat .lbl {
+    font-size: 10px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    letter-spacing: 0.5px;
+    margin-top: 4px;
+  }
+  .db-stat.stat-danger .num { color: var(--warn-high); }
+  .db-stat.stat-warn .num { color: var(--warn-med); }
+  .db-stat.stat-safe .num { color: var(--accent); }
+
+  .db-category-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin: 20px 0 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .db-list { display: flex; flex-direction: column; gap: 8px; }
+  .db-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .db-item:hover { border-color: var(--accent2); }
+  .db-item-head {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 6px;
+  }
+  .db-item-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .db-item-dot.high { background: var(--warn-high); }
+  .db-item-dot.medium { background: var(--warn-med); }
+  .db-item-dot.low { background: var(--warn-low); }
+  .db-item-dot.safe { background: var(--accent); }
+  .db-item-name {
+    font-size: 14px; font-weight: 500;
+    text-transform: capitalize;
+    flex: 1;
+  }
+  .db-item-ins {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--muted);
+    background: rgba(255,255,255,0.04);
+    padding: 2px 8px;
+    border-radius: 6px;
+  }
+  .db-item-desc {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .db-item-tags {
+    display: flex; gap: 6px; flex-wrap: wrap;
+    margin-top: 8px;
+  }
+  .db-tag {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    letter-spacing: 0.5px;
+  }
+  .db-tag.banned { background: rgba(255,77,109,0.1); color: var(--warn-high); }
+  .db-tag.restricted { background: rgba(255,169,77,0.1); color: var(--warn-med); }
+  .db-tag.caution { background: rgba(255,224,102,0.1); color: var(--warn-low); }
+  .db-tag.permitted { background: rgba(79,255,176,0.08); color: var(--accent); }
+  .db-tag.allergen { background: rgba(0,201,255,0.08); color: var(--accent2); }
+
+  /* ── HISTORY ── */
+  .history-section { padding: 0 24px; }
+  .history-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .history-item:hover { border-color: var(--accent2); }
+  .history-meta {
+    display: flex; justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .history-date {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.5px;
+  }
+  .history-mode {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    letter-spacing: 0.5px;
+  }
+  .history-mode.online-m { background: rgba(79,255,176,0.08); color: var(--accent); }
+  .history-mode.offline-m { background: rgba(255,169,77,0.08); color: var(--warn-med); }
+  .history-query {
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .history-score {
+    display: flex; align-items: center; gap: 8px;
+    margin-top: 8px;
+  }
+  .history-empty {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .hidden-input { display: none; }
+
+  /* ── NAV TABS ── */
+  .nav-tabs {
+    display: flex; gap: 6px;
+    padding: 0 24px;
+    margin-bottom: 16px;
+  }
+  .nav-tab {
+    flex: 1;
+    padding: 10px;
+    text-align: center;
+    border-radius: 12px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    transition: all 0.2s;
+  }
+  .nav-tab.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(79,255,176,0.05);
+  }
+  .nav-tab:hover:not(.active) { border-color: rgba(255,255,255,0.1); color: var(--text); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; animation: fadeUp 0.3s ease; }
+
+  @media (max-width: 440px) {
+    .home-title { font-size: 42px; }
+  }
+
+  /* ── HEALTH REPORT CARD (AI Response) ── */
+  .report-card {
+    background: transparent;
+    padding: 0;
+    border: none !important;
+    width: 100%;
+    max-width: 100%;
+  }
+  .report-card .ai-label { margin-bottom: 10px; }
+
+  .report-hero {
+    background: linear-gradient(135deg, #0e1f18 0%, #0a1820 100%);
+    border: 1px solid rgba(79,255,176,0.18);
+    border-radius: 18px;
+    padding: 18px 16px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 10px;
+    position: relative;
+    overflow: hidden;
+  }
+  .report-hero::before {
+    content: '';
+    position: absolute;
+    top: -40px; right: -40px;
+    width: 160px; height: 160px;
+    background: radial-gradient(circle, rgba(79,255,176,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .report-grade-circle {
+    width: 68px; height: 68px;
+    border-radius: 50%;
+    border: 2.5px solid var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-display);
+    font-size: 30px; font-weight: 900;
+    color: var(--accent);
+    flex-shrink: 0;
+    box-shadow: 0 0 20px rgba(79,255,176,0.15);
+  }
+  .report-grade-circle.grade-b { border-color: var(--accent2); color: var(--accent2); box-shadow: 0 0 20px rgba(0,201,255,0.15); }
+  .report-grade-circle.grade-c { border-color: var(--warn-low); color: var(--warn-low); box-shadow: 0 0 20px rgba(255,224,102,0.15); }
+  .report-grade-circle.grade-d { border-color: var(--warn-med); color: var(--warn-med); box-shadow: 0 0 20px rgba(255,169,77,0.15); }
+  .report-grade-circle.grade-f { border-color: var(--warn-high); color: var(--warn-high); box-shadow: 0 0 20px rgba(255,77,109,0.15); }
+
+  .report-hero-info { flex: 1; }
+  .report-score {
+    font-family: var(--font-display);
+    font-size: 32px; font-weight: 900;
+    color: var(--text);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .report-meta {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+  }
+  .report-safe-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(79,255,176,0.12);
+    border: 1px solid rgba(79,255,176,0.3);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.5px;
+  }
+  .report-safe-badge.danger {
+    background: rgba(255,77,109,0.12);
+    border-color: rgba(255,77,109,0.3);
+    color: var(--warn-high);
+  }
+  .report-safe-badge.warn {
+    background: rgba(255,169,77,0.12);
+    border-color: rgba(255,169,77,0.3);
+    color: var(--warn-med);
+  }
+
+  .report-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .report-stat-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 8px;
+    text-align: center;
+  }
+  .report-stat-num {
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 900;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .report-stat-num.high  { color: var(--warn-high); }
+  .report-stat-num.med   { color: var(--warn-med); }
+  .report-stat-num.safe  { color: var(--accent); }
+  .report-stat-num.info  { color: var(--accent2); }
+  .report-stat-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.3px;
+  }
+
+  .report-verdict-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    text-align: center;
+    margin-bottom: 10px;
+  }
+  .report-verdict-box .verdict-icon {
+    font-size: 32px;
+    margin-bottom: 8px;
+  }
+  .report-verdict-text {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  .report-section-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 10px 4px 6px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .report-section-label::before {
+    content: '✓';
+    color: var(--accent);
+    font-size: 11px;
+  }
+
+  .report-ingredient-list { display: flex; flex-direction: column; gap: 6px; }
+  .report-ingredient-row {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .report-ing-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .report-ing-dot.safe   { background: var(--accent); }
+  .report-ing-dot.high   { background: var(--warn-high); }
+  .report-ing-dot.medium { background: var(--warn-med); }
+  .report-ing-dot.low    { background: var(--warn-low); }
+  .report-ing-dot.unknown { background: var(--muted); }
+
+  .report-ing-info { flex: 1; min-width: 0; }
+  .report-ing-name {
+    font-size: 14px;
+    font-weight: 500;
+    text-transform: capitalize;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .report-ing-cat {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .report-ing-badge {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    padding: 3px 10px;
+    border-radius: 8px;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+  }
+  .report-ing-badge.safe    { background: rgba(79,255,176,0.1); color: var(--accent); }
+  .report-ing-badge.high    { background: rgba(255,77,109,0.12); color: var(--warn-high); }
+  .report-ing-badge.medium  { background: rgba(255,169,77,0.12); color: var(--warn-med); }
+  .report-ing-badge.low     { background: rgba(255,224,102,0.1); color: var(--warn-low); }
+  .report-ing-badge.unknown { background: rgba(255,255,255,0.05); color: var(--muted); }
+
+  .report-source-box {
+    background: rgba(79,255,176,0.03);
+    border: 1px solid rgba(79,255,176,0.1);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-top: 8px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+  .report-source-box strong { color: var(--accent); }
+
+  /* ── NUTRITION REPORT SECTION (inside chat report card) ── */
+  .nutr-report-section { margin: 4px 0; }
+  .nutr-report-row {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    margin-bottom: 8px;
+  }
+  .nutr-report-card {
+    border-radius: 12px;
+    padding: 12px 14px;
+    position: relative; overflow: hidden;
+  }
+  .nutr-protein { background: rgba(61,212,138,0.07); border: 1px solid rgba(61,212,138,0.2); }
+  .nutr-calorie { background: rgba(255,140,66,0.07); border: 1px solid rgba(255,140,66,0.2); }
+  .nutr-report-label {
+    font-family: var(--font-mono);
+    font-size: 10px; letter-spacing: 1px;
+    text-transform: uppercase; margin-bottom: 6px;
+  }
+  .nutr-protein .nutr-report-label { color: #3dd68c; }
+  .nutr-calorie .nutr-report-label { color: #ff8c42; }
+  .nutr-report-val {
+    font-family: var(--font-heading);
+    font-size: 26px; font-weight: 700;
+    line-height: 1; letter-spacing: -0.5px;
+  }
+  .nutr-protein .nutr-report-val { color: #3dd68c; }
+  .nutr-calorie .nutr-report-val { color: #ff8c42; }
+  .nutr-report-unit {
+    font-size: 13px; font-weight: 500;
+    opacity: 0.7; margin-left: 1px;
+  }
+  .nutr-report-note {
+    font-family: var(--font-body);
+    font-size: 10px; color: var(--muted);
+    margin-top: 4px; line-height: 1.3;
+  }
+  .nutr-report-macros {
+    display: flex; gap: 6px; flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .nutr-macro-chip {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 8px;
+    padding: 5px 10px;
+    color: var(--muted);
+  }
+  .nutr-macro-chip strong { color: var(--text); font-weight: 600; }
+  .nutr-report-warn {
+    background: rgba(255,169,77,0.07);
+    border: 1px solid rgba(255,169,77,0.18);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-family: var(--font-body);
+    font-size: 11.5px;
+    color: var(--warn-med);
+    line-height: 1.4;
+    margin-bottom: 4px;
+  }
+
+  /* ── LANGUAGE TOGGLE ── */
+  .lang-toggle {
+    position: fixed;
+    top: 10px; right: 12px;
+    z-index: 1100;
+    display: flex;
+    background: rgba(14,22,18,0.92);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 20px;
+    padding: 3px;
+    gap: 2px;
+    backdrop-filter: blur(8px);
+  }
+  .lang-btn {
+    font-family: var(--font-mono);
+    font-size: 11px; font-weight: 500;
+    letter-spacing: 0.5px;
+    padding: 5px 12px;
+    border: none; border-radius: 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: transparent;
+    color: #3a5e50;
+  }
+  .lang-btn.active {
+    background: linear-gradient(135deg, #2ab877, #1faa62);
+    color: #031208;
+    box-shadow: 0 2px 8px rgba(42,184,119,0.3);
+  }
+  .lang-btn:not(.active):hover { color: #7abfa0; }
+
+  /* AI online chat text (non-analysis) stays as bubble */
+  .chat-msg.ai .report-card-wrapper { width: 100%; }
+</style>
+</head>
+<body>
+
+<div class="status-bar online" id="status-bar">
+  <div class="status-dot"></div>
+  <span id="status-text">ONLINE • AI + LOCAL DB</span>
+</div>
+
+<!-- Language Toggle -->
+<div class="lang-toggle">
+  <button class="lang-btn active" id="lang-en" onclick="setLang('en')">EN</button>
+  <button class="lang-btn" id="lang-hi" onclick="setLang('hi')">हिं</button>
+</div>
+
+<div class="app-shell">
+
+  <!-- ══════ HOME SCREEN ══════ -->
+  <div id="screen-home" class="screen active">
+    <div class="home-hero">
+      <!-- Title block -->
+      <div class="home-top">
+        <div class="home-eyebrow"><span class="home-eyebrow-dot"></span> <span data-i18n="eyebrow">FSSAI · India</span></div>
+        <div class="home-title"><span class="title-nutri">Nutri</span><span class="title-scan">Scan</span></div>
+        <div class="home-tagline" data-i18n="tagline">Know what's in your food,<br>before it's too late.</div>
+      </div>
+
+      <!-- Primary CTA -->
+      <button class="btn-scan-primary" onclick="goTo('chat')">
+        <div class="scan-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/>
+            <line x1="8" y1="12" x2="16" y2="12"/>
+            <line x1="8" y1="9" x2="12" y2="9"/>
+            <line x1="8" y1="15" x2="14" y2="15"/>
+          </svg>
+        </div>
+        <div class="btn-scan-label">
+          <span data-i18n="scanBtn">Start Scanner</span>
+          <span data-i18n="scanSub">Snap or type any ingredient list</span>
+        </div>
+      </button>
+
+      <!-- Menu Cards -->
+      <div class="menu-cards">
+        <div class="menu-card" onclick="goTo('database')">
+          <div class="menu-card-icon icon-fssai">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4fffb0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <polyline points="9 12 11 14 15 10"/>
+            </svg>
+          </div>
+          <div class="menu-card-text">
+            <div class="menu-card-title" data-i18n="fssaiTitle">FSSAI Standards</div>
+            <div class="menu-card-sub" data-i18n="fssaiSub">Check ingredient compliance</div>
+          </div>
+          <div class="menu-card-arrow">›</div>
+        </div>
+
+        <div class="menu-card" onclick="goTo('chat')">
+          <div class="menu-card-icon icon-chat">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4fffb0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
+              <circle cx="9" cy="10" r="1" fill="#4fffb0"/>
+              <circle cx="12" cy="10" r="1" fill="#4fffb0"/>
+              <circle cx="15" cy="10" r="1" fill="#4fffb0"/>
+            </svg>
+          </div>
+          <div class="menu-card-text">
+            <div class="menu-card-title" data-i18n="chatTitle">Chatbot</div>
+            <div class="menu-card-sub" data-i18n="chatSub">Get instant analysis and insights</div>
+          </div>
+          <div class="menu-card-arrow">›</div>
+        </div>
+
+        <div class="menu-card" onclick="goTo('chat')">
+          <div class="menu-card-icon icon-cam">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4fffb0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/>
+              <circle cx="12" cy="13" r="4"/>
+            </svg>
+          </div>
+          <div class="menu-card-text">
+            <div class="menu-card-title" data-i18n="camTitle">Live Camera</div>
+            <div class="menu-card-sub" data-i18n="camSub">Scan food items in real-time</div>
+          </div>
+          <div class="menu-card-arrow">›</div>
+        </div>
+      </div>
+
+      <!-- Nutrition Quick Stats -->
+      <div class="nutr-section-label" data-i18n="nutriRef">Quick nutrition ref</div>
+      <div class="nutrition-strip">
+        <div class="nutr-card protein" onclick="goTo('chat'); setTimeout(()=>sendQuickMsg(currentLang==='hi'?'एक वयस्क के लिए दैनिक प्रोटीन की अनुशंसित मात्रा क्या है?':'What is the recommended daily protein intake for an adult?'),400)">
+          <div class="nutr-card-label"><span class="nutr-card-label-dot"></span><span data-i18n="protein">Protein</span></div>
+          <div class="nutr-card-value">50<span style="font-size:18px;letter-spacing:0">g</span></div>
+          <div class="nutr-card-unit" data-i18n="perDay">per day (avg adult)</div>
+          <div class="nutr-card-sub" data-i18n="proteinTap">Tap to learn more about protein</div>
+        </div>
+        <div class="nutr-card calorie" onclick="goTo('chat'); setTimeout(()=>sendQuickMsg(currentLang==='hi'?'दैनिक कैलोरी की अनुशंसित मात्रा क्या है और फूड लेबल पर इसे कैसे पढ़ें?':'What is the recommended daily calorie intake and how to read it on food labels?'),400)">
+          <div class="nutr-card-label"><span class="nutr-card-label-dot"></span><span data-i18n="calories">Calories</span></div>
+          <div class="nutr-card-value">2000<span style="font-size:13px;letter-spacing:0;font-weight:500"> kcal</span></div>
+          <div class="nutr-card-unit" data-i18n="perDay">per day (avg adult)</div>
+          <div class="nutr-card-sub" data-i18n="calorieTap">Tap to understand calorie labels</div>
+        </div>
+      </div>
+
+      <!-- Demo button -->
+      <button class="btn-demo" onclick="goTo('chat'); setTimeout(()=>sendQuickDemo('cola'),500)" data-i18n="demoBtn">
+        Try a demo analysis
+      </button>
+    </div>
+  </div>
+
+  <!-- ══════ CHAT SCREEN ══════ -->
+  <div id="screen-chat" class="screen">
+    <div class="screen-header">
+      <div class="back-btn" onclick="goTo('home')">←</div>
+      <div class="screen-title" data-i18n="chatHeader">NutriScan</div>
+      <div id="chat-mode-badge" style="margin-left:auto; font-family:var(--font-mono); font-size:10px; color:var(--accent); letter-spacing:1px;">ONLINE</div>
+    </div>
+
+    <div class="camera-section">
+      <div class="camera-container" id="camera-container">
+        <video id="camera-video" autoplay playsinline style="display:none;"></video>
+        <canvas id="camera-canvas" style="display:none;"></canvas>
+        <img id="camera-preview" style="display:none;" />
+        <div class="camera-placeholder" id="camera-placeholder">
+          <div class="icon">📸</div>
+          <div class="label" data-i18n="camPlaceholder">Camera / Upload preview</div>
+        </div>
+      </div>
+      <div class="camera-controls">
+        <button class="cam-btn" id="btn-start-cam" onclick="toggleCamera()" data-i18n="camBtn">📷 Camera</button>
+        <button class="cam-btn" onclick="document.getElementById('file-upload').click()" data-i18n="uploadBtn">📁 Upload</button>
+        <button class="cam-btn capture" id="btn-capture" onclick="capturePhoto()" style="display:none;" data-i18n="captureBtn">⏺ Capture</button>
+        <button class="cam-btn" id="btn-stop-cam" onclick="stopCamera()" style="display:none;" data-i18n="closeBtn">✕ Close</button>
+      </div>
+      <input type="file" id="file-upload" class="hidden-input" accept="image/*" onchange="handleFileUpload(event)">
+    </div>
+
+    <div class="divider">AI CHAT</div>
+
+    <div class="chat-container">
+      <div class="quick-actions">
+        <button class="quick-btn" onclick="sendQuickDemo('cola')" data-i18n="qSoda">🥤 Soda</button>
+        <button class="quick-btn" onclick="sendQuickDemo('chips')" data-i18n="qChips">🍟 Chips</button>
+        <button class="quick-btn" onclick="sendQuickDemo('cookie')" data-i18n="qCookie">🍪 Cookie</button>
+        <button class="quick-btn" onclick="sendQuickDemo('juice')" data-i18n="qJuice">🧃 Juice</button>
+        <button class="quick-btn" onclick="sendQuickMsg(currentLang==='hi'?'मुझे कौन से तत्व नहीं खाने चाहिए?':'What ingredients should I avoid?')" data-i18n="qAvoid">⚠️ Avoid?</button>
+      </div>
+
+      <div class="chat-messages" id="chat-messages">
+        <div class="chat-msg system" id="welcome-msg" data-i18n="welcome">
+          👋 Hi! I'm NutriScan. Send me food label photos or type ingredients. I work <strong>online</strong> (AI) and <strong>offline</strong> (local FSSAI database)!
+        </div>
+      </div>
+
+      <div class="chat-input-row">
+        <textarea class="chat-input" id="chat-input" rows="1" data-i18n-placeholder="inputPlaceholder" placeholder="Type ingredients or ask about food safety…" onkeydown="handleChatKey(event)"></textarea>
+        <button class="send-btn" id="send-btn" onclick="sendMessage()">➤</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════ DATABASE SCREEN ══════ -->
+  <div id="screen-database" class="screen">
+    <div class="screen-header">
+      <div class="back-btn" onclick="goTo('home')">←</div>
+      <div class="screen-title">Ingredient DB</div>
+      <div style="margin-left:auto; font-family:var(--font-mono); font-size:10px; color:var(--warn-med); letter-spacing:1px;">OFFLINE READY</div>
+    </div>
+
+    <div class="db-section">
+      <input class="db-search" id="db-search" type="text" placeholder="🔍 Search ingredients, additives, E-numbers…" oninput="filterDB(this.value)" />
+
+      <div class="db-stats">
+        <div class="db-stat stat-danger"><div class="num" id="stat-banned">0</div><div class="lbl">Banned</div></div>
+        <div class="db-stat stat-warn"><div class="num" id="stat-restricted">0</div><div class="lbl">Restricted</div></div>
+        <div class="db-stat stat-safe"><div class="num" id="stat-safe">0</div><div class="lbl">Permitted</div></div>
+      </div>
+
+      <div class="nav-tabs">
+        <div class="nav-tab active" onclick="switchDBTab('all',this)">All</div>
+        <div class="nav-tab" onclick="switchDBTab('banned',this)">🔴 Banned</div>
+        <div class="nav-tab" onclick="switchDBTab('restricted',this)">🟠 Restricted</div>
+        <div class="nav-tab" onclick="switchDBTab('safe',this)">🟢 Safe</div>
+      </div>
+
+      <div class="db-list" id="db-list"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+//  GROQ AI CONFIG
+// ══════════════════════════════════════════════
+const GROQ_API_KEY = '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';
+const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const TEXT_MODEL = 'llama-3.3-70b-versatile';
+const VISION_MODEL = 'meta-llama/llama-4-scout-17b-16e-instruct';
+
+let chatHistory = [];
+let cameraStream = null;
+let capturedImageBase64 = null;
+let isOnline = navigator.onLine;
+let scanHistory = [];
+
+const SYSTEM_PROMPT = `You are NutriScan AI — an expert food safety analyst specialized in Indian FSSAI (Food Safety and Standards Authority of India) regulations. Your job is to analyze food ingredients and nutritional information against FSSAI standards.
+
+IMPORTANT — STRUCTURED FORMAT FOR INGREDIENT ANALYSIS:
+When analyzing ingredients always use this EXACT structure (do not skip any section):
+
+Score: [0-100]/100 | Grade: [A/B/C/D/F]
+[X] High Risk | [X] Medium Risk | [X] Allergen(s)
+
+INGREDIENTS:
+- **Ingredient Name** (INS xxx if applicable): HIGH RISK / MEDIUM RISK / LOW RISK / SAFE — one line reason
+(repeat for every ingredient)
+
+NUTRITION ESTIMATE (per 100g serving):
+🥩 Protein: [X]g — [brief note, e.g. "low protein snack" or "good protein source"]
+🔥 Calories: [X] kcal — [brief note, e.g. "high calorie, limit intake" or "moderate energy"]
+🍬 Sugar: [X]g | 🧂 Sodium: [X]mg | 🧈 Fat: [X]g
+⚠️ [One sentence on the biggest nutritional concern for this product]
+
+Verdict: [one sentence overall verdict and recommendation]
+
+RULES FOR NUTRITION ESTIMATE:
+- Always estimate based on the ingredient list even if exact values aren't given
+- Base estimates on typical product type (chips, biscuit, juice, etc.)
+- If nutritional info is explicitly provided in the user's text, use those exact numbers
+- Never skip the NUTRITION ESTIMATE section for ingredient analysis
+
+SEVERITY RULES:
+- HIGH RISK = banned by FSSAI or very harmful
+- MEDIUM RISK = restricted/limited by FSSAI
+- LOW RISK = permitted but worth monitoring
+- SAFE = fully permitted, GRAS
+
+FSSAI KEY LIMITS (per 100g):
+- High Sugar: >22.5g | High Fat: >17.5g | High Sodium: >600mg
+- Trans Fat: max 2g/100g (FSSAI 2021)
+- Banned: Potassium bromate
+- Artificial colours max 100mg/kg in most categories
+
+For general food safety questions (not ingredient lists), respond conversationally without the structured format.`;
+
+
+// ══════════════════════════════════════════════
+//  LOCAL FSSAI INGREDIENT DATABASE
+// ══════════════════════════════════════════════
+const INGREDIENT_DB = [
+  // ── BANNED / HIGH RISK ──
+  { name: "Potassium Bromate", aliases: ["potassium bromate","e924","e924a","kbro3"], ins: "E924", category: "Flour Treatment Agent", severity: "high", status: "banned", fssaiStatus: "BANNED by FSSAI (2016 Notification)", maxLimit: "0 (Prohibited)", healthConcern: "Classified as Group 2B carcinogen by IARC. Causes kidney damage, thyroid tumors. Banned in India, EU, UK, Canada, Brazil.", alternatives: "Ascorbic acid (E300), enzyme-based improvers" },
+  { name: "Potassium Iodate", aliases: ["potassium iodate","e917","kio3"], ins: "E917", category: "Flour Treatment Agent", severity: "high", status: "banned", fssaiStatus: "BANNED by FSSAI (2016 Notification)", maxLimit: "0 (Prohibited)", healthConcern: "Excessive iodine intake, thyroid dysfunction. Used as dough conditioner — banned alongside bromate.", alternatives: "Ascorbic acid, azodicarbonamide (limited)" },
+  { name: "Rhodamine B", aliases: ["rhodamine b","rhodamine","ci 45170"], ins: "-", category: "Industrial Dye", severity: "high", status: "banned", fssaiStatus: "BANNED — Not a food-grade colour", maxLimit: "0 (Prohibited)", healthConcern: "Industrial dye illegally used in spices/sweets. Carcinogenic, liver/kidney toxicity, mutagenic.", alternatives: "Permitted food colours only (INS 129, etc.)" },
+  { name: "Metanil Yellow", aliases: ["metanil yellow","acid yellow 36","ci 13065"], ins: "-", category: "Industrial Dye", severity: "high", status: "banned", fssaiStatus: "BANNED — Not a food-grade colour", maxLimit: "0 (Prohibited)", healthConcern: "Toxic non-food dye found in turmeric, dal, sweets. Causes cancer, neurotoxicity, liver damage.", alternatives: "Turmeric (natural), Tartrazine (INS 102 — permitted)" },
+  { name: "Sudan Dyes", aliases: ["sudan red","sudan i","sudan ii","sudan iii","sudan iv","sudan dye"], ins: "-", category: "Industrial Dye", severity: "high", status: "banned", fssaiStatus: "BANNED — Carcinogenic industrial dyes", maxLimit: "0 (Prohibited)", healthConcern: "Group 3 carcinogen. Found in chili powder, sauces. Liver cancer, mutagenic effects.", alternatives: "Permitted food-grade red colours" },
+  { name: "Calcium Carbide", aliases: ["calcium carbide","carbide","cac2","masala for ripening"], ins: "-", category: "Fruit Ripening Agent", severity: "high", status: "banned", fssaiStatus: "BANNED under FSSAI & PFA Act", maxLimit: "0 (Prohibited)", healthConcern: "Contains arsenic & phosphorus traces. Causes neurological damage, headache, dizziness. Illegally used to ripen bananas/mangoes.", alternatives: "Ethylene gas (FSSAI approved, safe)" },
+  { name: "Formalin", aliases: ["formalin","formaldehyde","hcho"], ins: "-", category: "Preservative (Illegal)", severity: "high", status: "banned", fssaiStatus: "BANNED — Not a permitted food preservative", maxLimit: "0 (Prohibited)", healthConcern: "Group 1 carcinogen (IARC). Illegally used in fish, milk to extend shelf life. Causes cancer, respiratory damage.", alternatives: "Proper cold chain, permitted preservatives" },
+  { name: "Brominated Vegetable Oil", aliases: ["brominated vegetable oil","bvo","e443"], ins: "E443", category: "Emulsifier/Stabilizer", severity: "high", status: "banned", fssaiStatus: "NOT PERMITTED by FSSAI", maxLimit: "0 (Not approved)", healthConcern: "Bromine accumulates in body fat. Linked to memory loss, skin lesions, neurological issues. Banned in India, EU, Japan.", alternatives: "Sucrose acetate isobutyrate (SAIB), glycerol ester of rosin" },
+  { name: "Artificial Trans Fat (PHO)", aliases: ["partially hydrogenated oil","partially hydrogenated","pho","trans fat","hydrogenated oil","dalda","vanaspati"], ins: "-", category: "Fat/Oil", severity: "high", status: "restricted", fssaiStatus: "Max 2% of total fat (FSSAI 2021, phased to 0%)", maxLimit: "≤2g per 100g total fat", healthConcern: "Increases LDL, decreases HDL cholesterol. Causes heart disease, stroke, type 2 diabetes. WHO target: global elimination.", alternatives: "Cold-pressed oils, palm stearin, interesterified fats" },
+
+  // ── RESTRICTED / MEDIUM RISK ──
+  { name: "Monosodium Glutamate (MSG)", aliases: ["msg","monosodium glutamate","e621","ajinomoto","chinese salt","umami powder"], ins: "INS 621", category: "Flavour Enhancer", severity: "medium", status: "restricted", fssaiStatus: "Permitted with limits; BANNED in infant food", maxLimit: "Max 10g/kg in most categories; 0 in infant food", healthConcern: "MSG symptom complex (headache, flushing) in sensitive individuals. Neurotoxic at very high doses. FSSAI mandates label declaration.", alternatives: "Yeast extract, mushroom powder, natural umami" },
+  { name: "Tartrazine", aliases: ["tartrazine","e102","ins 102","yellow 5","fd&c yellow 5","ci 19140"], ins: "INS 102", category: "Artificial Colour", severity: "medium", status: "restricted", fssaiStatus: "Permitted — Max 100mg/kg (most categories)", maxLimit: "100 mg/kg in beverages, 200 mg/kg in confectionery", healthConcern: "Linked to hyperactivity in children (Southampton Study). Can cause urticaria, asthma in sensitive individuals. Must be declared on label.", alternatives: "Turmeric extract (INS 100), beta-carotene" },
+  { name: "Sunset Yellow", aliases: ["sunset yellow","e110","ins 110","fd&c yellow 6","orange yellow s"], ins: "INS 110", category: "Artificial Colour", severity: "medium", status: "restricted", fssaiStatus: "Permitted — Max 100mg/kg", maxLimit: "100 mg/kg in beverages, 200 mg/kg in confectionery", healthConcern: "Hyperactivity in children, allergic reactions. Contains sulfonated azo dye. Must be declared.", alternatives: "Paprika oleoresin, annatto (INS 160b)" },
+  { name: "Carmoisine", aliases: ["carmoisine","azorubine","e122","ins 122"], ins: "INS 122", category: "Artificial Colour", severity: "medium", status: "restricted", fssaiStatus: "Permitted — Max 100mg/kg", maxLimit: "100 mg/kg", healthConcern: "Azo dye linked to hyperactivity, allergic reactions. Banned in some countries (US, Norway).", alternatives: "Beetroot red (INS 162), carmine (INS 120)" },
+  { name: "Brilliant Blue", aliases: ["brilliant blue","e133","ins 133","fd&c blue 1","blue 1"], ins: "INS 133", category: "Artificial Colour", severity: "medium", status: "restricted", fssaiStatus: "Permitted — Max 100mg/kg", maxLimit: "100 mg/kg", healthConcern: "May cause allergic reactions. Cross blood-brain barrier in damaged BBB conditions.", alternatives: "Spirulina extract, gardenia blue" },
+  { name: "Sodium Benzoate", aliases: ["sodium benzoate","e211","ins 211","benzoate"], ins: "INS 211", category: "Preservative", severity: "medium", status: "restricted", fssaiStatus: "Permitted with limits", maxLimit: "200 mg/kg in beverages, varies by category", healthConcern: "Forms benzene (carcinogen) when combined with ascorbic acid (Vitamin C). Hyperactivity link in children. FSSAI mandates max limits.", alternatives: "Potassium sorbate (INS 202), natural preservation methods" },
+  { name: "Potassium Sorbate", aliases: ["potassium sorbate","e202","ins 202","sorbate"], ins: "INS 202", category: "Preservative", severity: "low", status: "restricted", fssaiStatus: "Permitted with limits", maxLimit: "1000 mg/kg (varies by food category)", healthConcern: "Generally safe. Rare allergic reactions. Can cause skin irritation in concentrated form.", alternatives: "Natural preservation, refrigeration" },
+  { name: "Sodium Nitrite", aliases: ["sodium nitrite","e250","ins 250","nitrite"], ins: "INS 250", category: "Preservative/Colour Fixative", severity: "medium", status: "restricted", fssaiStatus: "Permitted in cured meats — strict limits", maxLimit: "200 mg/kg in cured meat (ingoing), 50 mg/kg residual", healthConcern: "Forms nitrosamines (carcinogenic) in processed meats. IARC Group 1 carcinogen (processed meat). Prevents botulism.", alternatives: "Celery powder (natural nitrate source), rosemary extract" },
+  { name: "Sodium Nitrate", aliases: ["sodium nitrate","e251","ins 251","nitrate"], ins: "INS 251", category: "Preservative", severity: "medium", status: "restricted", fssaiStatus: "Permitted in cured meats — strict limits", maxLimit: "500 mg/kg ingoing", healthConcern: "Converts to nitrite in body. Same nitrosamine cancer risk. Used in cheese and cured meats.", alternatives: "Same as nitrite alternatives" },
+  { name: "Sulfur Dioxide / Sulfites", aliases: ["sulfur dioxide","sulphur dioxide","so2","e220","ins 220","sulfites","sulphites","sodium metabisulfite","e223","sodium bisulfite","e222"], ins: "INS 220-228", category: "Preservative/Antioxidant", severity: "medium", status: "restricted", fssaiStatus: "Permitted — Must declare if >10mg/kg", maxLimit: "10-2000 mg/kg depending on category", healthConcern: "Major allergen for asthmatics. Can cause bronchospasm, anaphylaxis. FSSAI Schedule IX mandates declaration. Present in wine, dried fruits.", alternatives: "Ascorbic acid, citric acid, vacuum packaging" },
+  { name: "BHA (Butylated Hydroxyanisole)", aliases: ["bha","butylated hydroxyanisole","e320","ins 320"], ins: "INS 320", category: "Antioxidant", severity: "medium", status: "restricted", fssaiStatus: "Permitted — Max 200mg/kg in fats/oils", maxLimit: "200 mg/kg of fat content", healthConcern: "IARC Group 2B — possibly carcinogenic. Endocrine disruptor. Banned in Japan for some uses.", alternatives: "Tocopherols (Vitamin E, INS 307), rosemary extract (INS 392)" },
+  { name: "BHT (Butylated Hydroxytoluene)", aliases: ["bht","butylated hydroxytoluene","e321","ins 321"], ins: "INS 321", category: "Antioxidant", severity: "medium", status: "restricted", fssaiStatus: "Permitted — Max 200mg/kg in fats/oils", maxLimit: "200 mg/kg of fat content", healthConcern: "Possible endocrine disruption, liver enlargement at high doses. Often paired with BHA.", alternatives: "Tocopherols, rosemary extract, ascorbyl palmitate" },
+  { name: "TBHQ (Tert-Butylhydroquinone)", aliases: ["tbhq","tert-butylhydroquinone","e319","ins 319"], ins: "INS 319", category: "Antioxidant", severity: "medium", status: "restricted", fssaiStatus: "Permitted — Max 200mg/kg of fat", maxLimit: "200 mg/kg of fat/oil content", healthConcern: "Nausea, delirium at high doses. 5g can be fatal. Possible carcinogen at high levels. Very commonly used in chips, instant noodles.", alternatives: "Tocopherols, rosemary extract" },
+  { name: "Aspartame", aliases: ["aspartame","e951","ins 951","equal","nutrasweet"], ins: "INS 951", category: "Artificial Sweetener", severity: "medium", status: "restricted", fssaiStatus: "Permitted — Max varies by product", maxLimit: "ADI: 40mg/kg body weight/day (FSSAI/JECFA)", healthConcern: "IARC Group 2B — possibly carcinogenic (2023). Must declare on label. Phenylalanine warning for PKU patients required.", alternatives: "Stevia (INS 960), sucralose, monk fruit" },
+  { name: "Sucralose", aliases: ["sucralose","e955","ins 955","splenda"], ins: "INS 955", category: "Artificial Sweetener", severity: "low", status: "restricted", fssaiStatus: "Permitted with limits", maxLimit: "ADI: 15mg/kg body weight/day", healthConcern: "Generally recognized as safe. Some studies link to gut microbiome disruption. Heat-stable unlike aspartame.", alternatives: "Stevia, monk fruit extract" },
+  { name: "Saccharin", aliases: ["saccharin","e954","ins 954","sodium saccharin"], ins: "INS 954", category: "Artificial Sweetener", severity: "low", status: "restricted", fssaiStatus: "Permitted with limits", maxLimit: "ADI: 5mg/kg body weight/day", healthConcern: "Previously linked to bladder cancer in rats (de-listed). Bitter aftertaste. Must be declared.", alternatives: "Stevia, stevia blends" },
+  { name: "Acesulfame Potassium", aliases: ["acesulfame potassium","acesulfame k","ace-k","e950","ins 950"], ins: "INS 950", category: "Artificial Sweetener", severity: "low", status: "restricted", fssaiStatus: "Permitted with limits", maxLimit: "ADI: 15mg/kg body weight/day", healthConcern: "Contains methylene chloride (manufacturing). Some animal studies show concerning results. Often combined with aspartame.", alternatives: "Stevia, monk fruit" },
+  { name: "Carrageenan", aliases: ["carrageenan","e407","ins 407","irish moss extract"], ins: "INS 407", category: "Thickener/Stabilizer", severity: "low", status: "restricted", fssaiStatus: "Permitted — restricted in infant formula", maxLimit: "Varies by product; banned in EU infant formula", healthConcern: "Degraded form causes GI inflammation. Linked to colitis in animal studies. Generally safe in food-grade form.", alternatives: "Guar gum, xanthan gum, locust bean gum" },
+  { name: "Polysorbate 80", aliases: ["polysorbate 80","e433","ins 433","tween 80"], ins: "INS 433", category: "Emulsifier", severity: "low", status: "restricted", fssaiStatus: "Permitted with limits", maxLimit: "1000-5000 mg/kg depending on category", healthConcern: "May disrupt gut barrier function. Animal studies link to metabolic syndrome, IBD-like symptoms.", alternatives: "Lecithin (INS 322), mono/diglycerides" },
+  { name: "Azodicarbonamide", aliases: ["azodicarbonamide","ada","e927a","ins 927a"], ins: "INS 927a", category: "Flour Treatment Agent", severity: "medium", status: "restricted", fssaiStatus: "Permitted at max 45 mg/kg in flour", maxLimit: "45 mg/kg of flour", healthConcern: "Decomposes to semicarbazide (possible carcinogen) and urethane during baking. Banned in EU & Australia. Used in India & USA.", alternatives: "Ascorbic acid, enzyme-based dough conditioners" },
+  { name: "Phosphoric Acid", aliases: ["phosphoric acid","e338","ins 338","orthophosphoric acid"], ins: "INS 338", category: "Acidity Regulator", severity: "low", status: "restricted", fssaiStatus: "Permitted — common in carbonated beverages", maxLimit: "700 mg/L in cola-type beverages", healthConcern: "Excess phosphorus reduces calcium absorption → bone density loss. Kidney stone risk. Major concern in cola drinks.", alternatives: "Citric acid (INS 330), malic acid" },
+  { name: "Caramel Colour (Class IV)", aliases: ["caramel color","caramel colour","e150d","ins 150d","sulfite ammonia caramel","class iv caramel"], ins: "INS 150d", category: "Colour", severity: "medium", status: "restricted", fssaiStatus: "Permitted with limits — Class IV type", maxLimit: "Varies; 4-MEI max not yet set by FSSAI (California: 29mcg/serving)", healthConcern: "Contains 4-methylimidazole (4-MEI) — IARC Group 2B possible carcinogen. Found in colas, soy sauce, dark breads.", alternatives: "Caramel Class I (INS 150a, plain caramel), natural colorants" },
+  { name: "High Fructose Corn Syrup", aliases: ["high fructose corn syrup","hfcs","corn syrup","isoglucose"], ins: "-", category: "Sweetener", severity: "medium", status: "restricted", fssaiStatus: "Not commonly approved/used in India; labelling required", maxLimit: "No specific limit — but high sugar guidelines apply", healthConcern: "Linked to obesity, insulin resistance, fatty liver disease, metabolic syndrome. Contributes to added sugar intake far beyond ICMR limits.", alternatives: "Jaggery, honey, stevia, whole fruit sweeteners" },
+
+  // ── ALLERGENS (FSSAI Schedule IX Mandatory Declaration) ──
+  { name: "Gluten (Wheat)", aliases: ["gluten","wheat","wheat flour","maida","atta","semolina","suji","rawa","seitan","all-purpose flour"], ins: "-", category: "Allergen (FSSAI Schedule IX)", severity: "medium", status: "allergen", fssaiStatus: "Mandatory declaration under FSSAI Labelling Reg 2020", maxLimit: "Must be declared; <20ppm for 'gluten-free' claim", healthConcern: "Celiac disease (1% population), non-celiac gluten sensitivity, wheat allergy. Can cause intestinal damage, malabsorption.", alternatives: "Rice flour, almond flour, chickpea flour, millet flour" },
+  { name: "Milk / Dairy", aliases: ["milk","dairy","lactose","casein","whey","cream","butter","ghee","curd","paneer","cheese","milk solids","skim milk powder"], ins: "-", category: "Allergen (FSSAI Schedule IX)", severity: "medium", status: "allergen", fssaiStatus: "Mandatory declaration", maxLimit: "Must be declared on label", healthConcern: "Lactose intolerance (60-70% of Indians). Milk protein allergy (casein/whey) — can cause anaphylaxis in severe cases.", alternatives: "Oat milk, soy milk, coconut milk, almond milk" },
+  { name: "Soy / Soybean", aliases: ["soy","soybean","soya","soy lecithin","soy protein","soy flour","tofu","soy sauce"], ins: "-", category: "Allergen (FSSAI Schedule IX)", severity: "medium", status: "allergen", fssaiStatus: "Mandatory declaration", maxLimit: "Must be declared on label", healthConcern: "One of Big 8 allergens. Phytoestrogens may affect hormone levels at high intake. Common hidden allergen in processed foods.", alternatives: "Sunflower lecithin, coconut aminos" },
+  { name: "Peanut / Tree Nuts", aliases: ["peanut","peanuts","groundnut","tree nuts","almond","almonds","cashew","cashews","walnut","walnuts","pistachio","hazelnut","pecan","macadamia","brazil nut"], ins: "-", category: "Allergen (FSSAI Schedule IX)", severity: "high", status: "allergen", fssaiStatus: "Mandatory declaration — highest risk allergen", maxLimit: "Must be declared; trace declarations recommended", healthConcern: "Leading cause of food anaphylaxis deaths. Even trace amounts can trigger fatal reactions. Aflatoxin risk in peanuts.", alternatives: "Seeds (sunflower, pumpkin), coconut" },
+  { name: "Eggs", aliases: ["egg","eggs","egg white","egg yolk","albumin","ovalbumin","lysozyme","mayonnaise"], ins: "-", category: "Allergen (FSSAI Schedule IX)", severity: "medium", status: "allergen", fssaiStatus: "Mandatory declaration", maxLimit: "Must be declared on label", healthConcern: "Common childhood allergy (often outgrown). Can cause urticaria, anaphylaxis. Hidden in many baked goods, vaccines.", alternatives: "Flax egg, chia egg, aquafaba, commercial egg replacers" },
+  { name: "Fish / Shellfish", aliases: ["fish","shellfish","shrimp","prawn","crab","lobster","anchovy","sardine","tuna","salmon","fish sauce","oyster sauce","crustacean"], ins: "-", category: "Allergen (FSSAI Schedule IX)", severity: "high", status: "allergen", fssaiStatus: "Mandatory declaration", maxLimit: "Must be declared on label", healthConcern: "Can cause severe anaphylaxis. Usually lifelong allergy. Fish sauce/paste are hidden sources. Mercury concern in large fish.", alternatives: "Seaweed for umami, plant-based fish alternatives" },
+  { name: "Sesame", aliases: ["sesame","sesame seeds","til","tahini","sesame oil","gingelly oil"], ins: "-", category: "Allergen (FSSAI Schedule IX)", severity: "medium", status: "allergen", fssaiStatus: "Mandatory declaration (added in 2020 update)", maxLimit: "Must be declared on label", healthConcern: "Increasingly recognized allergen. Can cause anaphylaxis. Common in Indian cuisine (ladoo, chikki, breads).", alternatives: "Sunflower seeds, hemp seeds" },
+  { name: "Mustard", aliases: ["mustard","mustard seeds","mustard oil","sarson","rai","mustard powder"], ins: "-", category: "Allergen (FSSAI Schedule IX)", severity: "medium", status: "allergen", fssaiStatus: "Mandatory declaration", maxLimit: "Must be declared on label", healthConcern: "Significant allergen in Indian/European cuisine. Can cause severe reactions. Hidden in sauces, marinades, pickles.", alternatives: "Horseradish, wasabi" },
+
+  // ── SAFE / PERMITTED ──
+  { name: "Citric Acid", aliases: ["citric acid","e330","ins 330"], ins: "INS 330", category: "Acidity Regulator", severity: "safe", status: "permitted", fssaiStatus: "Generally Recognized As Safe (GRAS)", maxLimit: "GMP (Good Manufacturing Practice)", healthConcern: "Very safe. Natural component of citrus fruits. May cause tooth enamel erosion with excessive direct contact.", alternatives: "N/A — widely used and safe" },
+  { name: "Ascorbic Acid (Vitamin C)", aliases: ["ascorbic acid","vitamin c","e300","ins 300"], ins: "INS 300", category: "Antioxidant/Vitamin", severity: "safe", status: "permitted", fssaiStatus: "GRAS — Encouraged as antioxidant", maxLimit: "GMP", healthConcern: "Very safe. Essential nutrient. Caution: can form benzene when combined with sodium benzoate.", alternatives: "N/A" },
+  { name: "Tocopherols (Vitamin E)", aliases: ["tocopherol","tocopherols","vitamin e","e306","e307","e308","e309","ins 307"], ins: "INS 306-309", category: "Antioxidant", severity: "safe", status: "permitted", fssaiStatus: "GRAS — Natural antioxidant", maxLimit: "GMP", healthConcern: "Very safe. Essential nutrient. Preferred alternative to BHA/BHT.", alternatives: "N/A" },
+  { name: "Pectin", aliases: ["pectin","e440","ins 440","fruit pectin"], ins: "INS 440", category: "Gelling Agent", severity: "safe", status: "permitted", fssaiStatus: "GRAS", maxLimit: "GMP", healthConcern: "Very safe. Natural plant-derived fiber. Beneficial for gut health.", alternatives: "N/A" },
+  { name: "Guar Gum", aliases: ["guar gum","e412","ins 412","guar","cluster bean gum"], ins: "INS 412", category: "Thickener/Stabilizer", severity: "safe", status: "permitted", fssaiStatus: "GRAS — Widely used in India (indigenous)", maxLimit: "GMP", healthConcern: "Very safe. Soluble fiber. May cause gas/bloating in large quantities. India is largest producer.", alternatives: "Xanthan gum, CMC" },
+  { name: "Xanthan Gum", aliases: ["xanthan gum","e415","ins 415","xanthan"], ins: "INS 415", category: "Thickener/Stabilizer", severity: "safe", status: "permitted", fssaiStatus: "GRAS", maxLimit: "GMP", healthConcern: "Very safe. Fermentation-derived. May cause digestive discomfort in very large amounts.", alternatives: "Guar gum, locust bean gum" },
+  { name: "Lecithin (Soy/Sunflower)", aliases: ["lecithin","soy lecithin","sunflower lecithin","e322","ins 322"], ins: "INS 322", category: "Emulsifier", severity: "safe", status: "permitted", fssaiStatus: "GRAS — Must declare soy source for allergen", maxLimit: "GMP", healthConcern: "Very safe. Natural emulsifier. Soy-derived must be declared as allergen. Sunflower lecithin is non-allergenic alternative.", alternatives: "Sunflower lecithin (non-allergen)" },
+  { name: "Turmeric / Curcumin", aliases: ["turmeric","curcumin","haldi","e100","ins 100","turmeric extract"], ins: "INS 100", category: "Natural Colour", severity: "safe", status: "permitted", fssaiStatus: "GRAS — Traditional Indian spice & colour", maxLimit: "GMP as colour; ICMR ADI 0-3mg/kg BW", healthConcern: "Very safe. Anti-inflammatory properties. Natural yellow colour — excellent alternative to Tartrazine.", alternatives: "N/A — it IS the natural alternative" },
+  { name: "Beta-Carotene", aliases: ["beta carotene","beta-carotene","e160a","ins 160a","provitamin a"], ins: "INS 160a", category: "Natural Colour/Vitamin", severity: "safe", status: "permitted", fssaiStatus: "GRAS — Natural orange colour & nutrient", maxLimit: "GMP", healthConcern: "Very safe. Converts to Vitamin A in body. Natural colour from carrots, sweet potato.", alternatives: "N/A" },
+  { name: "Annatto", aliases: ["annatto","e160b","ins 160b","bixin","norbixin"], ins: "INS 160b", category: "Natural Colour", severity: "safe", status: "permitted", fssaiStatus: "Permitted — Natural food colour", maxLimit: "25 mg/kg in most categories", healthConcern: "Generally safe. Rare allergic reactions. Natural orange-yellow colour from seeds.", alternatives: "Turmeric, beta-carotene" },
+  { name: "Stevia", aliases: ["stevia","steviol glycosides","e960","ins 960","stevia extract","reb a","rebaudioside"], ins: "INS 960", category: "Natural Sweetener", severity: "safe", status: "permitted", fssaiStatus: "Permitted — Natural zero-calorie sweetener", maxLimit: "ADI: 4mg/kg BW/day (expressed as steviol)", healthConcern: "Very safe. Plant-derived, zero calories. Excellent alternative to artificial sweeteners. No glycemic impact.", alternatives: "N/A — it IS the natural alternative to artificial sweeteners" },
+  { name: "Lactic Acid", aliases: ["lactic acid","e270","ins 270"], ins: "INS 270", category: "Acidity Regulator", severity: "safe", status: "permitted", fssaiStatus: "GRAS", maxLimit: "GMP", healthConcern: "Very safe. Naturally produced in fermentation. Present in yogurt, kimchi, idli.", alternatives: "N/A" },
+  { name: "Acetic Acid (Vinegar)", aliases: ["acetic acid","vinegar","e260","ins 260"], ins: "INS 260", category: "Acidity Regulator/Preservative", severity: "safe", status: "permitted", fssaiStatus: "GRAS", maxLimit: "GMP", healthConcern: "Very safe. Traditional preservative and condiment.", alternatives: "N/A" },
+  { name: "Calcium Chloride", aliases: ["calcium chloride","e509","ins 509"], ins: "INS 509", category: "Firming Agent", severity: "safe", status: "permitted", fssaiStatus: "GRAS", maxLimit: "GMP", healthConcern: "Safe. Used in cheese-making, canned vegetables. Essential mineral source.", alternatives: "N/A" },
+  { name: "Sodium Chloride (Salt)", aliases: ["salt","sodium chloride","nacl","table salt","sea salt","rock salt","sendha namak"], ins: "-", category: "Flavouring/Preservative", severity: "low", status: "restricted", fssaiStatus: "Permitted — FSSAI recommends max 5g/day", maxLimit: "ICMR-NIN 2020: <5g/day; FSSAI front-of-pack if >600mg Na/100g", healthConcern: "Excess intake linked to hypertension, cardiovascular disease, stroke, kidney disease. India average intake ~11g/day (2x recommended).", alternatives: "Herbs, spices, lemon juice for flavouring; potassium chloride as partial substitute" },
+  { name: "Sugar (Sucrose)", aliases: ["sugar","sucrose","cane sugar","white sugar","added sugar","invert sugar","brown sugar"], ins: "-", category: "Sweetener", severity: "low", status: "restricted", fssaiStatus: "Permitted — FSSAI front-of-pack warning if >22.5g/100g", maxLimit: "ICMR-NIN: <5% total energy from free sugars (~25g/day)", healthConcern: "Excess causes obesity, type 2 diabetes, dental caries, fatty liver, metabolic syndrome. India is diabetes capital.", alternatives: "Stevia, jaggery (moderate), whole fruits, monk fruit" },
+  { name: "Malic Acid", aliases: ["malic acid","e296","ins 296"], ins: "INS 296", category: "Acidity Regulator", severity: "safe", status: "permitted", fssaiStatus: "GRAS", maxLimit: "GMP", healthConcern: "Very safe. Naturally found in apples. Common in sour candies and beverages.", alternatives: "N/A" },
+  { name: "Sodium Bicarbonate", aliases: ["sodium bicarbonate","baking soda","e500","ins 500"], ins: "INS 500", category: "Raising Agent", severity: "safe", status: "permitted", fssaiStatus: "GRAS", maxLimit: "GMP", healthConcern: "Very safe. Common leavening agent. High sodium content if consumed in excess.", alternatives: "N/A" },
+  { name: "Calcium Carbonate", aliases: ["calcium carbonate","e170","ins 170","chalk"], ins: "INS 170", category: "Colour/Anticaking Agent", severity: "safe", status: "permitted", fssaiStatus: "GRAS", maxLimit: "GMP", healthConcern: "Very safe. Calcium supplement. Used as white colour and anticaking agent.", alternatives: "N/A" },
+  { name: "Silicon Dioxide", aliases: ["silicon dioxide","e551","ins 551","silica"], ins: "INS 551", category: "Anticaking Agent", severity: "safe", status: "permitted", fssaiStatus: "Permitted — Max 10g/kg", maxLimit: "10,000 mg/kg", healthConcern: "Very safe in food-grade form. Prevents clumping in powdered foods, spices, salt.", alternatives: "Calcium silicate, rice flour" },
+  { name: "Mono and Diglycerides", aliases: ["mono and diglycerides","e471","ins 471","monoglycerides","diglycerides"], ins: "INS 471", category: "Emulsifier", severity: "safe", status: "permitted", fssaiStatus: "GRAS", maxLimit: "GMP", healthConcern: "Generally safe. Derived from fats. Vegetarian source should be specified (veg/non-veg logo mandatory in India).", alternatives: "Lecithin, DATEM" },
+  { name: "Rosemary Extract", aliases: ["rosemary extract","e392","ins 392","carnosic acid"], ins: "INS 392", category: "Natural Antioxidant", severity: "safe", status: "permitted", fssaiStatus: "Permitted — Natural alternative to BHA/BHT", maxLimit: "200 mg/kg", healthConcern: "Very safe. Natural antioxidant. Excellent replacement for synthetic antioxidants.", alternatives: "N/A — recommended as natural alternative" },
+  { name: "Erythritol", aliases: ["erythritol","e968","ins 968"], ins: "INS 968", category: "Sugar Alcohol/Sweetener", severity: "safe", status: "permitted", fssaiStatus: "Permitted", maxLimit: "GMP", healthConcern: "Very safe. Zero calories, no glycemic impact. Well-tolerated (unlike other sugar alcohols). Recent CVD study debated but not conclusive.", alternatives: "Stevia, monk fruit" },
+  { name: "Inulin", aliases: ["inulin","chicory root fiber","chicory fiber"], ins: "-", category: "Dietary Fiber/Prebiotic", severity: "safe", status: "permitted", fssaiStatus: "Permitted — Prebiotic fiber", maxLimit: "GMP", healthConcern: "Very safe. Beneficial prebiotic. May cause gas/bloating if introduced suddenly in large amounts.", alternatives: "N/A" },
+
+  // ── ADDITIONAL COMMON ADDITIVES ──
+  { name: "Allura Red", aliases: ["allura red","e129","ins 129","red 40","fd&c red 40"], ins: "INS 129", category: "Artificial Colour", severity: "medium", status: "restricted", fssaiStatus: "Permitted — Max 100mg/kg", maxLimit: "100 mg/kg in beverages, 200 mg/kg in confectionery", healthConcern: "Most widely used red dye. Linked to hyperactivity. Contains benzidine (carcinogen) as contaminant at low levels.", alternatives: "Beetroot red (INS 162), carmine, paprika" },
+  { name: "Erythrosine", aliases: ["erythrosine","e127","ins 127","red 3","fd&c red 3"], ins: "INS 127", category: "Artificial Colour", severity: "medium", status: "restricted", fssaiStatus: "Permitted — Limited use", maxLimit: "100 mg/kg in select categories", healthConcern: "Thyroid disruption in animal studies. Contains iodine. Banned in cosmetics in USA. Still permitted in food.", alternatives: "Carmine, beetroot extract" },
+  { name: "Calcium Propionate", aliases: ["calcium propionate","e282","ins 282","propionate"], ins: "INS 282", category: "Preservative", severity: "low", status: "restricted", fssaiStatus: "Permitted — Max 3000mg/kg in bread", maxLimit: "3000 mg/kg in bread/bakery", healthConcern: "Generally safe. Prevents mold in bread. Some studies link to irritability/restlessness in children at high doses.", alternatives: "Vinegar (natural mold inhibitor), sourdough culture" },
+  { name: "Sodium Carboxymethyl Cellulose (CMC)", aliases: ["cmc","carboxymethyl cellulose","e466","ins 466","cellulose gum","sodium cmc"], ins: "INS 466", category: "Thickener/Stabilizer", severity: "low", status: "restricted", fssaiStatus: "Permitted", maxLimit: "Varies by food category", healthConcern: "Generally safe. Recent studies suggest it may alter gut microbiome and promote intestinal inflammation at high doses.", alternatives: "Guar gum, xanthan gum, pectin" },
+  { name: "Sodium Aluminium Phosphate", aliases: ["sodium aluminium phosphate","sodium aluminum phosphate","e541","ins 541","salp"], ins: "INS 541", category: "Raising Agent/Emulsifier", severity: "medium", status: "restricted", fssaiStatus: "Permitted in baking powder — limited", maxLimit: "JECFA PTWI: 2mg Al/kg BW/week", healthConcern: "Aluminum accumulation linked to neurotoxicity, Alzheimer's association (debated). Common in baking powder, processed cheese.", alternatives: "Aluminum-free baking powder (cream of tartar + baking soda)" },
+  { name: "Natamycin", aliases: ["natamycin","e235","ins 235","pimaricin"], ins: "INS 235", category: "Preservative (Antifungal)", severity: "safe", status: "permitted", fssaiStatus: "Permitted — Surface treatment of cheese", maxLimit: "40 mg/kg surface treatment", healthConcern: "Very safe at permitted levels. Natural antifungal from Streptomyces. Used on cheese rinds, sausage casings.", alternatives: "N/A — effective natural antifungal" },
+  { name: "Nisin", aliases: ["nisin","e234","ins 234"], ins: "INS 234", category: "Preservative (Natural)", severity: "safe", status: "permitted", fssaiStatus: "Permitted — Natural antimicrobial", maxLimit: "12.5 mg/kg in cheese, 6.25 mg/kg in other", healthConcern: "Very safe. Natural bacteriocin produced by Lactococcus lactis. Effective against Listeria, Clostridium.", alternatives: "N/A — preferred natural preservative" },
+  { name: "Caffeine", aliases: ["caffeine","coffee extract","guarana","guarana extract"], ins: "-", category: "Stimulant/Flavouring", severity: "low", status: "restricted", fssaiStatus: "Permitted — Must declare in mg; Max 145mg/L in beverages", maxLimit: "145 mg/L in soft drinks, 500 mg/L in energy drinks", healthConcern: "Safe in moderation. Excess causes insomnia, anxiety, heart palpitations. Not recommended for children. Energy drinks must carry FSSAI warning.", alternatives: "Decaffeinated options" },
+];
+
+// ══════════════════════════════════════════════
+//  INDEXEDDB - Persistent Local Storage
+// ══════════════════════════════════════════════
+const DB_NAME = 'NutriScanDB';
+const DB_VERSION = 2;
+let db = null;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => { db = request.result; resolve(db); };
+    request.onupgradeneeded = (event) => {
+      const d = event.target.result;
+      // Ingredients store
+      if (!d.objectStoreNames.contains('ingredients')) {
+        const store = d.createObjectStore('ingredients', { keyPath: 'name' });
+        store.createIndex('severity', 'severity', { unique: false });
+        store.createIndex('status', 'status', { unique: false });
+        store.createIndex('category', 'category', { unique: false });
+      }
+      // Scan history store
+      if (!d.objectStoreNames.contains('history')) {
+        const histStore = d.createObjectStore('history', { keyPath: 'id', autoIncrement: true });
+        histStore.createIndex('timestamp', 'timestamp', { unique: false });
+      }
+      // Chat cache store
+      if (!d.objectStoreNames.contains('chatCache')) {
+        d.createObjectStore('chatCache', { keyPath: 'query' });
+      }
+    };
+  });
+}
+
+async function seedDB() {
+  if (!db) return;
+  const tx = db.transaction('ingredients', 'readwrite');
+  const store = tx.objectStore('ingredients');
+  for (const item of INGREDIENT_DB) {
+    store.put(item);
+  }
+  return new Promise((resolve) => { tx.oncomplete = resolve; });
+}
+
+function searchIngredients(query) {
+  return new Promise((resolve) => {
+    if (!db) { resolve([]); return; }
+    const tx = db.transaction('ingredients', 'readonly');
+    const store = tx.objectStore('ingredients');
+    const results = [];
+    const q = query.toLowerCase();
+    store.openCursor().onsuccess = (event) => {
+      const cursor = event.target.result;
+      if (cursor) {
+        const item = cursor.value;
+        const matchName = item.name.toLowerCase().includes(q);
+        const matchAlias = item.aliases && item.aliases.some(a => a.includes(q));
+        const matchINS = item.ins && item.ins.toLowerCase().includes(q);
+        const matchCat = item.category && item.category.toLowerCase().includes(q);
+        if (matchName || matchAlias || matchINS || matchCat) {
+          results.push(item);
+        }
+        cursor.continue();
+      } else {
+        resolve(results);
+      }
+    };
+  });
+}
+
+function getAllIngredients() {
+  return new Promise((resolve) => {
+    if (!db) { resolve([]); return; }
+    const tx = db.transaction('ingredients', 'readonly');
+    const store = tx.objectStore('ingredients');
+    store.getAll().onsuccess = (e) => resolve(e.target.result);
+  });
+}
+
+function saveScanHistory(entry) {
+  if (!db) return;
+  const tx = db.transaction('history', 'readwrite');
+  const store = tx.objectStore('history');
+  store.add({ ...entry, timestamp: Date.now() });
+}
+
+function getScanHistory() {
+  return new Promise((resolve) => {
+    if (!db) { resolve([]); return; }
+    const tx = db.transaction('history', 'readonly');
+    const store = tx.objectStore('history');
+    store.getAll().onsuccess = (e) => {
+      const results = e.target.result || [];
+      resolve(results.sort((a, b) => b.timestamp - a.timestamp));
+    };
+  });
+}
+
+function cacheChatResponse(query, response) {
+  if (!db) return;
+  const tx = db.transaction('chatCache', 'readwrite');
+  const store = tx.objectStore('chatCache');
+  store.put({ query: query.toLowerCase().trim(), response, timestamp: Date.now() });
+}
+
+function getCachedResponse(query) {
+  return new Promise((resolve) => {
+    if (!db) { resolve(null); return; }
+    const tx = db.transaction('chatCache', 'readonly');
+    const store = tx.objectStore('chatCache');
+    const req = store.get(query.toLowerCase().trim());
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => resolve(null);
+  });
+}
+
+
+// ══════════════════════════════════════════════
+//  OFFLINE ANALYSIS ENGINE
+// ══════════════════════════════════════════════
+function parseIngredientsList(text) {
+  // Extract ingredient names from natural text
+  const cleaned = text.toLowerCase()
+    .replace(/analyze these ingredients.*?:/i, '')
+    .replace(/ingredients?:/i, '')
+    .replace(/\n/g, ',')
+    .replace(/\band\b/g, ',')
+    .replace(/[()]/g, ' ');
+  return cleaned.split(',')
+    .map(s => s.trim())
+    .filter(s => s.length > 1);
+}
+
+async function offlineAnalyze(text) {
+  const ingredientNames = parseIngredientsList(text);
+  const results = [];
+  const allIngredients = await getAllIngredients();
+
+  for (const name of ingredientNames) {
+    const q = name.toLowerCase().trim();
+    let matched = null;
+
+    for (const item of allIngredients) {
+      if (item.name.toLowerCase() === q) { matched = item; break; }
+      if (item.aliases && item.aliases.some(a => a === q || q.includes(a) || a.includes(q))) { matched = item; break; }
+    }
+
+    if (matched) {
+      results.push({ ...matched, queried: name });
+    } else {
+      results.push({
+        queried: name,
+        name: name,
+        severity: 'unknown',
+        status: 'not-found',
+        fssaiStatus: 'Not in local database',
+        healthConcern: 'No data available offline. Try online mode for AI analysis.',
+        category: 'Unknown'
+      });
+    }
+  }
+
+  return formatOfflineResult(results, ingredientNames.length);
+}
+
+function buildHealthReportCard({ score, grade, totalCount, highRisk, medRisk, allergens, safeCount, unknownCount, ingredients, isOnlineMode, sourceNote, nutritionHtml }) {
+  // Grade circle class
+  const gradeClass = grade === 'A' ? '' : grade === 'B' ? 'grade-b' : grade === 'C' ? 'grade-c' : grade === 'D' ? 'grade-d' : 'grade-f';
+  // Safe badge
+  const badgeClass = score >= 70 ? '' : score >= 40 ? 'warn' : 'danger';
+  const badgeText = score >= 85 ? '✓ SAFE' : score >= 70 ? '⚠ CAUTION' : score >= 40 ? '⚠ MODERATE RISK' : '✕ HIGH RISK';
+  // Verdict
+  const verdictIcon = score >= 85 ? '✅' : score >= 70 ? '⚠️' : score >= 40 ? '🟠' : '🔴';
+  const verdictMsg = score >= 85
+    ? 'No harmful additives detected. All ingredients appear to be FSSAI compliant.'
+    : score >= 70
+    ? 'Mostly safe. A few ingredients require monitoring. Check flagged items.'
+    : score >= 40
+    ? 'Several concerning ingredients detected. Consider healthier alternatives.'
+    : 'Multiple high-risk ingredients found. Not recommended for regular consumption.';
+  // Source
+  const source = sourceNote || 'FSSAI Food Safety and Standards Act 2006, Schedule 5 & 6 (Permitted Additives), Schedule IX (Allergens). Indian-specific context including vanaspati, atta, jaggery, mustard oil.';
+
+  // Ingredient rows
+  let ingRows = '';
+  for (const r of ingredients) {
+    const sev = r.severity || 'unknown';
+    const badgeTxt = sev === 'safe' ? 'SAFE' : sev === 'high' ? 'HIGH RISK' : sev === 'medium' ? 'CAUTION' : sev === 'low' ? 'LOW RISK' : 'UNKNOWN';
+    const catLabel = r.category || (r.ins && r.ins !== '-' ? r.ins : '');
+    ingRows += `<div class="report-ingredient-row">
+      <div class="report-ing-dot ${sev}"></div>
+      <div class="report-ing-info">
+        <div class="report-ing-name">${r.name}</div>
+        ${catLabel ? `<div class="report-ing-cat">${catLabel}</div>` : ''}
+      </div>
+      <div class="report-ing-badge ${sev}">${badgeTxt}</div>
+    </div>`;
+  }
+
+  // Section label for ingredients
+  const sectionLbl = score >= 70
+    ? 'FSSAI APPROVED / SAFE INGREDIENTS'
+    : 'INGREDIENT BREAKDOWN';
+
+  return `
+    <div class="report-hero">
+      <div class="report-grade-circle ${gradeClass}">${grade}</div>
+      <div class="report-hero-info">
+        <div class="report-score">${score}/100</div>
+        <div class="report-meta">${totalCount} ingredient${totalCount !== 1 ? 's' : ''} • FSSAI ${isOnlineMode ? 'AI' : '2020'}</div>
+        <div class="report-safe-badge ${badgeClass}">${badgeText}</div>
+      </div>
+    </div>
+
+    <div class="report-stats">
+      <div class="report-stat-box">
+        <div class="report-stat-num high">${highRisk}</div>
+        <div class="report-stat-label">High Risk</div>
+      </div>
+      <div class="report-stat-box">
+        <div class="report-stat-num med">${medRisk}</div>
+        <div class="report-stat-label">Medium Risk</div>
+      </div>
+      <div class="report-stat-box">
+        <div class="report-stat-num info">${allergens}</div>
+        <div class="report-stat-label">Allergens</div>
+      </div>
+    </div>
+
+    <div class="report-verdict-box">
+      <div class="verdict-icon">${verdictIcon}</div>
+      <div class="report-verdict-text">${verdictMsg}${unknownCount > 0 ? ` <span style="color:var(--warn-med)">(${unknownCount} item${unknownCount>1?'s':''} not in offline DB)</span>` : ''}</div>
+    </div>
+
+    ${nutritionHtml || ''}
+
+    <div class="report-section-label">${sectionLbl}</div>
+    <div class="report-ingredient-list">${ingRows}</div>
+
+    <div class="report-source-box">
+      <strong>Source:</strong> ${source}
+    </div>
+  `;
+}
+
+function formatOfflineResult(results, totalQueried) {
+  let highRisk = results.filter(r => r.severity === 'high').length;
+  let medRisk  = results.filter(r => r.severity === 'medium').length;
+  let allergens = results.filter(r => r.status === 'allergen').length;
+  let safeCount = results.filter(r => r.status === 'permitted' && r.severity === 'safe').length;
+  let unknownCount = results.filter(r => r.status === 'not-found').length;
+
+  // Score
+  let score = 100;
+  results.forEach(r => {
+    if (r.severity === 'high') score -= 25;
+    else if (r.severity === 'medium') score -= 12;
+    else if (r.severity === 'low') score -= 5;
+  });
+  score = Math.max(0, Math.min(100, score));
+  let grade = score >= 85 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : score >= 40 ? 'D' : 'F';
+
+  // Sort: high risk first, safe last
+  const order = { high: 0, medium: 1, low: 2, unknown: 3, safe: 4 };
+  const sorted = [...results].sort((a, b) => (order[a.severity] || 4) - (order[b.severity] || 4));
+
+  return buildHealthReportCard({
+    score, grade,
+    totalCount: totalQueried,
+    highRisk, medRisk, allergens, safeCount, unknownCount,
+    ingredients: sorted.map(r => ({
+      name: r.name,
+      severity: r.severity === 'unknown' ? 'unknown' : r.severity,
+      category: r.category || '',
+      ins: r.ins || ''
+    })),
+    isOnlineMode: false
+  });
+}
+
+
+// ══════════════════════════════════════════════
+//  NAVIGATION
+// ══════════════════════════════════════════════
+function goTo(screen) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + screen).classList.add('active');
+  window.scrollTo(0, 0);
+  if (screen === 'database') renderDBList();
+}
+
+
+// ══════════════════════════════════════════════
+//  ONLINE/OFFLINE DETECTION
+// ══════════════════════════════════════════════
+function updateOnlineStatus() {
+  isOnline = navigator.onLine;
+  const bar = document.getElementById('status-bar');
+  const text = document.getElementById('status-text');
+  const badge = document.getElementById('chat-mode-badge');
+
+  if (isOnline) {
+    bar.className = 'status-bar online';
+    text.textContent = 'ONLINE • AI + LOCAL DB';
+    if (badge) { badge.style.color = 'var(--accent)'; badge.textContent = 'ONLINE'; }
+  } else {
+    bar.className = 'status-bar offline';
+    text.textContent = 'OFFLINE • LOCAL DB ONLY';
+    if (badge) { badge.style.color = 'var(--warn-med)'; badge.textContent = 'OFFLINE'; }
+  }
+}
+
+window.addEventListener('online', () => {
+  updateOnlineStatus();
+  addChatMsg('system', '🟢 Back online! AI analysis is now available.');
+});
+window.addEventListener('offline', () => {
+  updateOnlineStatus();
+  addChatMsg('system', '📴 You\'re offline. Using local FSSAI database for analysis.');
+});
+
+
+// ══════════════════════════════════════════════
+//  CAMERA FUNCTIONS
+// ══════════════════════════════════════════════
+async function toggleCamera() {
+  if (cameraStream) { stopCamera(); return; }
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 960 } },
+      audio: false
+    });
+    const video = document.getElementById('camera-video');
+    video.srcObject = cameraStream;
+    video.style.display = 'block';
+    document.getElementById('camera-placeholder').style.display = 'none';
+    document.getElementById('camera-preview').style.display = 'none';
+    document.getElementById('btn-capture').style.display = 'flex';
+    document.getElementById('btn-stop-cam').style.display = 'flex';
+    document.getElementById('btn-start-cam').classList.add('active');
+    document.getElementById('btn-start-cam').innerHTML = '🔴 Live';
+  } catch (err) {
+    addChatMsg('system', '⚠️ Camera access denied or not available. Try uploading a photo instead.');
+  }
+}
+
+function stopCamera() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(t => t.stop());
+    cameraStream = null;
+  }
+  const video = document.getElementById('camera-video');
+  video.srcObject = null;
+  video.style.display = 'none';
+  document.getElementById('btn-capture').style.display = 'none';
+  document.getElementById('btn-stop-cam').style.display = 'none';
+  document.getElementById('btn-start-cam').classList.remove('active');
+  document.getElementById('btn-start-cam').innerHTML = '📷 Camera';
+  if (!capturedImageBase64) {
+    document.getElementById('camera-placeholder').style.display = 'flex';
+  }
+}
+
+function capturePhoto() {
+  const video = document.getElementById('camera-video');
+  const canvas = document.getElementById('camera-canvas');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  capturedImageBase64 = canvas.toDataURL('image/jpeg', 0.85);
+
+  const preview = document.getElementById('camera-preview');
+  preview.src = capturedImageBase64;
+  preview.style.display = 'block';
+  video.style.display = 'none';
+
+  stopCamera();
+  addChatMsg('system', '📸 Photo captured! Click send or type a question about this label.');
+  addChatMsg('user', '<img src="' + capturedImageBase64 + '" style="max-width:100%;border-radius:12px;" />', true);
+}
+
+function handleFileUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    capturedImageBase64 = e.target.result;
+    const preview = document.getElementById('camera-preview');
+    preview.src = capturedImageBase64;
+    preview.style.display = 'block';
+    document.getElementById('camera-placeholder').style.display = 'none';
+    document.getElementById('camera-video').style.display = 'none';
+
+    addChatMsg('user', '<img src="' + capturedImageBase64 + '" style="max-width:100%;border-radius:12px;" />', true);
+
+    if (isOnline) {
+      addChatMsg('system', '📁 Image uploaded! Analyzing with AI...');
+      analyzeImageWithAI('Analyze this food label image. Read all ingredients and nutritional info visible, then give a complete FSSAI safety analysis with score, grade, flagged ingredients, allergens, and verdict.');
+    } else {
+      addChatMsg('system', '📴 You\'re offline. Image analysis requires internet. Please type the ingredients manually for offline analysis.');
+    }
+  };
+  reader.readAsDataURL(file);
+  event.target.value = '';
+}
+
+
+// ══════════════════════════════════════════════
+//  CHAT FUNCTIONS
+// ══════════════════════════════════════════════
+function addChatMsg(type, content, isHtml = false) {
+  const container = document.getElementById('chat-messages');
+  const msg = document.createElement('div');
+
+  if (type === 'ai') {
+    const formatted = isHtml ? content : formatAIResponse(content);
+    const isAnalysis = isIngredientAnalysisResponse(content);
+    if (isAnalysis) {
+      msg.className = 'chat-msg ai report-card';
+      msg.innerHTML = '<div class="ai-label">🤖 NutriScan AI</div>' + formatted;
+    } else {
+      msg.className = 'chat-msg ai';
+      msg.innerHTML = '<div class="ai-label">🤖 NutriScan AI</div>' + formatted;
+    }
+  } else if (type === 'ai-offline') {
+    msg.className = 'chat-msg ai-offline report-card';
+    msg.innerHTML = '<div class="ai-label offline-label">📴 OFFLINE DB</div>' + content;
+  } else if (isHtml) {
+    msg.className = 'chat-msg ' + type;
+    msg.innerHTML = content;
+  } else {
+    msg.className = 'chat-msg ' + type;
+    msg.textContent = content;
+  }
+
+  container.appendChild(msg);
+  container.scrollTop = container.scrollHeight;
+  return msg;
+}
+
+function isIngredientAnalysisResponse(text) {
+  if (!text || typeof text !== 'string') return false;
+  const t = text.toLowerCase();
+  // Detect if the AI text looks like a structured ingredient analysis
+  return (t.includes('score') && (t.includes('grade') || t.includes('/100'))) ||
+    (t.includes('fssai') && t.includes('ingredient')) ||
+    t.includes('high risk') || t.includes('safety score') ||
+    (t.includes('banned') && t.includes('ingredient')) ||
+    t.includes('verdict');
+}
+
+function addTypingIndicator() {
+  const container = document.getElementById('chat-messages');
+  const msg = document.createElement('div');
+  msg.className = 'chat-msg ai';
+  msg.id = 'typing-indicator';
+  msg.innerHTML = '<div class="ai-label">🤖 NutriScan AI</div><div class="typing-indicator"><span></span><span></span><span></span></div>';
+  container.appendChild(msg);
+  container.scrollTop = container.scrollHeight;
+}
+
+function removeTypingIndicator() {
+  const el = document.getElementById('typing-indicator');
+  if (el) el.remove();
+}
+
+function formatAIResponse(text) {
+  // Try to parse as ingredient analysis card first
+  if (isIngredientAnalysisResponse(text)) {
+    return formatAIAsReportCard(text);
+  }
+  // Otherwise: plain chat formatting
+  let html = text
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.*?)\*/g, '<em>$1</em>')
+    .replace(/🔴/g, '<span class="severity-badge badge-high">🔴 HIGH</span>')
+    .replace(/🟠/g, '<span class="severity-badge badge-med">🟠 MED</span>')
+    .replace(/🟡/g, '<span class="severity-badge badge-low">🟡 LOW</span>')
+    .replace(/🟢/g, '<span class="severity-badge badge-safe">🟢 SAFE</span>')
+    .replace(/\n/g, '<br>');
+  return html;
+}
+
+function formatAIAsReportCard(text) {
+  // ── Parse score
+  let score = 75;
+  const scoreMatch = text.match(/(\d{1,3})\s*\/\s*100/);
+  if (scoreMatch) score = Math.max(0, Math.min(100, parseInt(scoreMatch[1])));
+
+  // ── Parse grade
+  let grade = score >= 85 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : score >= 40 ? 'D' : 'F';
+  const gradeMatch = text.match(/\bgrade[:\s]+([A-F])\b/i) || text.match(/\b([A-F])\s*grade\b/i);
+  if (gradeMatch) grade = gradeMatch[1].toUpperCase();
+
+  // ── Parse risk counts from AI text
+  let highRisk = 0, medRisk = 0, allergens = 0;
+  const highMatch = text.match(/(\d+)\s*(high.risk|high\s+risk|banned)/i);
+  const medMatch  = text.match(/(\d+)\s*(medium.risk|medium\s+risk|restricted)/i);
+  const algMatch  = text.match(/(\d+)\s*(allergen)/i);
+  if (highMatch) highRisk = parseInt(highMatch[1]);
+  if (medMatch)  medRisk  = parseInt(medMatch[1]);
+  if (algMatch)  allergens = parseInt(algMatch[1]);
+
+  // ── Extract ingredient lines from AI response
+  // Look for patterns like: "- Ingredient: status" or "• Ingredient (INS xxx): SAFE/HIGH/MEDIUM"
+  const ingredients = [];
+  const lines = text.split('\n');
+  const sevKeywords = {
+    high: ['banned','carcinogen','prohibited','high risk','high-risk','dangerous'],
+    medium: ['restricted','moderate','medium risk','caution','limited','concern'],
+    low: ['low risk','low-risk','minor','slight'],
+    safe: ['safe','permitted','gras','approved','allowed','natural'],
+  };
+
+  for (const line of lines) {
+    const l = line.trim();
+    if (!l || l.length < 3) continue;
+    // Match lines that look like ingredient entries
+    const ingMatch = l.match(/^[-•*\d.]\s*\*{0,2}([A-Za-z][^:*()\n]{2,40}?)\*{0,2}\s*(?:[:(]|–|-|:)/);
+    if (!ingMatch) continue;
+    const name = ingMatch[1].trim();
+    if (name.length < 2 || /^(score|grade|verdict|source|note|overall|analysis|summary|result|fssai|ingredient|safety)/i.test(name)) continue;
+
+    const lower = l.toLowerCase();
+    let sev = 'unknown';
+    for (const [s, kws] of Object.entries(sevKeywords)) {
+      if (kws.some(k => lower.includes(k))) { sev = s; break; }
+    }
+    // Fall back to emoji
+    if (sev === 'unknown') {
+      if (lower.includes('🔴')) sev = 'high';
+      else if (lower.includes('🟠')) sev = 'medium';
+      else if (lower.includes('🟡')) sev = 'low';
+      else if (lower.includes('🟢')) sev = 'safe';
+    }
+    if (sev === 'unknown') sev = 'safe'; // default for parsed lines
+
+    // Get category hint
+    let cat = '';
+    const catMatch = l.match(/\((INS\s*\d+|E\d+)\)/i);
+    if (catMatch) cat = catMatch[1];
+
+    ingredients.push({ name, severity: sev, category: cat });
+  }
+
+  // ── Extract nutrition section from AI text
+  let nutritionHtml = '';
+  const nutriMatch = text.match(/NUTRITION ESTIMATE[\s\S]*?(?=\n\nVerdict|\nVerdict|$)/i);
+  if (nutriMatch) {
+    const nutriBlock = nutriMatch[0];
+
+    // Extract individual values
+    const proteinMatch  = nutriBlock.match(/Protein[:\s]+([0-9.]+)\s*g[^\n]*/i);
+    const calMatch      = nutriBlock.match(/Calories?[:\s]+([0-9]+)\s*kcal[^\n]*/i);
+    const sugarMatch    = nutriBlock.match(/Sugar[:\s]+([0-9.]+)\s*g/i);
+    const sodiumMatch   = nutriBlock.match(/Sodium[:\s]+([0-9]+)\s*mg/i);
+    const fatMatch      = nutriBlock.match(/Fat[:\s]+([0-9.]+)\s*g/i);
+    const warnMatch     = nutriBlock.match(/⚠️([^\n]+)/);
+
+    const protein  = proteinMatch  ? proteinMatch[1]  : '—';
+    const calories = calMatch      ? calMatch[1]      : '—';
+    const sugar    = sugarMatch    ? sugarMatch[1]    : '—';
+    const sodium   = sodiumMatch   ? sodiumMatch[1]   : '—';
+    const fat      = fatMatch      ? fatMatch[1]      : '—';
+    const warnNote = warnMatch     ? warnMatch[1].trim() : '';
+
+    // Get note text after value
+    const proteinNote  = proteinMatch  ? (proteinMatch[0].split('—')[1] || '').trim() : '';
+    const caloriesNote = calMatch      ? (calMatch[0].split('—')[1] || '').trim() : '';
+
+    nutritionHtml = `
+    <div class="nutr-report-section">
+      <div class="report-section-label" style="margin-top:10px;">NUTRITION ESTIMATE · per 100g</div>
+      <div class="nutr-report-row">
+        <div class="nutr-report-card nutr-protein">
+          <div class="nutr-report-label">🥩 Protein</div>
+          <div class="nutr-report-val">${protein}<span class="nutr-report-unit">g</span></div>
+          ${proteinNote ? `<div class="nutr-report-note">${proteinNote}</div>` : ''}
+        </div>
+        <div class="nutr-report-card nutr-calorie">
+          <div class="nutr-report-label">🔥 Calories</div>
+          <div class="nutr-report-val">${calories}<span class="nutr-report-unit">kcal</span></div>
+          ${caloriesNote ? `<div class="nutr-report-note">${caloriesNote}</div>` : ''}
+        </div>
+      </div>
+      <div class="nutr-report-macros">
+        <div class="nutr-macro-chip">🍬 Sugar <strong>${sugar}g</strong></div>
+        <div class="nutr-macro-chip">🧂 Sodium <strong>${sodium}mg</strong></div>
+        <div class="nutr-macro-chip">🧈 Fat <strong>${fat}g</strong></div>
+      </div>
+      ${warnNote ? `<div class="nutr-report-warn">⚠️ ${warnNote}</div>` : ''}
+    </div>`;
+  }
+  // If no ingredients parsed, just show as formatted text
+  if (ingredients.length === 0) {
+    return text
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.*?)\*/g, '<em>$1</em>')
+      .replace(/\n/g, '<br>');
+  }
+
+  // Recalculate counts from parsed ingredients if not found in text
+  if (!highMatch) highRisk = ingredients.filter(i => i.severity === 'high').length;
+  if (!medMatch)  medRisk  = ingredients.filter(i => i.severity === 'medium').length;
+
+  return buildHealthReportCard({
+    score, grade,
+    totalCount: ingredients.length,
+    highRisk, medRisk, allergens,
+    safeCount: ingredients.filter(i => i.severity === 'safe').length,
+    unknownCount: 0,
+    ingredients,
+    isOnlineMode: true,
+    nutritionHtml
+  });
+}
+
+function handleChatKey(event) {
+  if (event.key === 'Enter' && !event.shiftKey) {
+    event.preventDefault();
+    sendMessage();
+  }
+}
+
+async function sendMessage() {
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text && !capturedImageBase64) return;
+
+  input.value = '';
+  input.style.height = 'auto';
+
+  if (text) {
+    addChatMsg('user', text);
+  }
+
+  if (capturedImageBase64) {
+    if (isOnline) {
+      await analyzeImageWithAI(text || 'Analyze this food label image. Read all ingredients and nutritional info visible, then give a complete FSSAI safety analysis.');
+    } else {
+      addChatMsg('system', '📴 Image analysis needs internet. Type ingredients for offline analysis.');
+    }
+    capturedImageBase64 = null;
+  } else {
+    // Determine if this looks like an ingredient analysis request
+    const isIngredientQuery = looksLikeIngredients(text);
+
+    if (isOnline) {
+      // Try online first, cache result
+      await sendTextToAI(text);
+    } else {
+      // Offline: check cache first, then local DB
+      const cached = await getCachedResponse(text);
+      if (cached) {
+        addChatMsg('ai', cached.response);
+        addChatMsg('system', '💾 Response from cache (previously analyzed online)');
+      } else if (isIngredientQuery) {
+        addTypingIndicator();
+        await new Promise(r => setTimeout(r, 600)); // Brief delay for realism
+        removeTypingIndicator();
+        const result = await offlineAnalyze(text);
+        addChatMsg('ai-offline', result, true);
+        saveScanHistory({ query: text, mode: 'offline', type: 'ingredient' });
+      } else {
+        // General question offline
+        const answer = answerGeneralOffline(text);
+        addChatMsg('ai-offline', answer, true);
+      }
+    }
+  }
+}
+
+function looksLikeIngredients(text) {
+  const t = text.toLowerCase();
+  if (t.includes('analyze') || t.includes('check') || t.includes('scan') || t.includes('ingredients')) return true;
+  // Check if text has comma-separated items (likely ingredient list)
+  if (text.split(',').length >= 2) return true;
+  // Check if any known ingredient is mentioned
+  for (const item of INGREDIENT_DB) {
+    if (item.aliases && item.aliases.some(a => t.includes(a))) return true;
+  }
+  return false;
+}
+
+function answerGeneralOffline(text) {
+  const t = text.toLowerCase();
+  const qa = [
+    { keys: ['avoid','harmful','dangerous','bad'], answer: `<strong>🔴 Top Ingredients to Avoid (FSSAI):</strong><br><br>
+      1. <strong>Potassium Bromate</strong> — BANNED. Carcinogenic flour additive<br>
+      2. <strong>Artificial Trans Fats (PHO)</strong> — Max 2% of fat, being phased out<br>
+      3. <strong>Metanil Yellow / Rhodamine B</strong> — BANNED industrial dyes<br>
+      4. <strong>Calcium Carbide</strong> — BANNED fruit ripener<br>
+      5. <strong>Formalin</strong> — BANNED, illegally used in fish/milk<br>
+      6. <strong>BHA/BHT</strong> — Restricted antioxidants, possible carcinogens<br>
+      7. <strong>High TBHQ levels</strong> — Common in chips/noodles<br>
+      8. <strong>Excess sodium/sugar</strong> — Beyond FSSAI front-of-pack limits<br><br>
+      <em>📴 This is from the local database. Go online for more detailed AI analysis.</em>` },
+    { keys: ['allergen','allergy','allergic'], answer: `<strong>⚠️ FSSAI Schedule IX — Mandatory Allergen Declaration:</strong><br><br>
+      Indian food labels MUST declare these allergens:<br>
+      1. 🌾 <strong>Cereals containing Gluten</strong> (Wheat, Rye, Barley, Oats)<br>
+      2. 🥜 <strong>Peanuts & Tree Nuts</strong><br>
+      3. 🥛 <strong>Milk & Milk Products</strong> (incl. Lactose)<br>
+      4. 🥚 <strong>Eggs</strong><br>
+      5. 🐟 <strong>Fish & Crustaceans</strong><br>
+      6. 🫘 <strong>Soybeans</strong><br>
+      7. 🟤 <strong>Sesame Seeds</strong><br>
+      8. 🌿 <strong>Mustard</strong><br>
+      9. 🍯 <strong>Sulfites</strong> (>10mg/kg)<br><br>
+      <em>Always read the "Contains" and "May contain" statements on the label.</em>` },
+    { keys: ['fssai','what is fssai','regulation'], answer: `<strong>🇮🇳 About FSSAI:</strong><br><br>
+      <strong>FSSAI</strong> = Food Safety and Standards Authority of India<br>
+      Established under the <strong>Food Safety & Standards Act, 2006</strong><br><br>
+      Key regulations this app checks against:<br>
+      • <strong>FSS (Food Products Standards) Regulations 2011</strong><br>
+      • <strong>FSS (Packaging & Labelling) Regulations 2011/2020</strong><br>
+      • <strong>FSS (Prohibition & Restriction) Regulations 2011</strong><br>
+      • <strong>FSSAI Trans Fat Order 2021</strong> (max 2%)<br>
+      • <strong>ICMR-NIN RDA 2020</strong> for nutrient limits<br><br>
+      FSSAI License Number (14-digit) is mandatory on all packaged food sold in India.` },
+    { keys: ['sugar','sweet','diabetes'], answer: `<strong>🍬 Sugar & FSSAI Guidelines:</strong><br><br>
+      • <strong>High Sugar:</strong> >22.5g per 100g (FSSAI front-of-pack warning)<br>
+      • <strong>ICMR-NIN 2020:</strong> Less than 5% total energy from free sugars (~25g/day)<br>
+      • <strong>WHO recommends:</strong> Max 50g/day, ideally <25g/day<br><br>
+      <strong>Artificial Sweetener Status:</strong><br>
+      • Aspartame (INS 951): Permitted, IARC Group 2B<br>
+      • Sucralose (INS 955): Permitted<br>
+      • Stevia (INS 960): Permitted, natural ✅<br>
+      • Saccharin (INS 954): Permitted with limits<br><br>
+      India is the <strong>diabetes capital</strong> — watch your sugar intake!` },
+    { keys: ['color','colour','dye'], answer: `<strong>🎨 Food Colours — FSSAI Status:</strong><br><br>
+      <strong>🔴 BANNED (Not Food-Grade):</strong><br>
+      • Metanil Yellow, Rhodamine B, Sudan Dyes, Lead Chromate<br><br>
+      <strong>🟠 PERMITTED with limits (100mg/kg typical):</strong><br>
+      • Tartrazine (INS 102) — Yellow<br>
+      • Sunset Yellow (INS 110) — Orange<br>
+      • Carmoisine (INS 122) — Red<br>
+      • Allura Red (INS 129) — Red<br>
+      • Brilliant Blue (INS 133) — Blue<br>
+      • Erythrosine (INS 127) — Pink/Red<br><br>
+      <strong>🟢 SAFE Natural Colours:</strong><br>
+      • Turmeric/Curcumin (INS 100)<br>
+      • Beta-carotene (INS 160a)<br>
+      • Beetroot red (INS 162)<br>
+      • Annatto (INS 160b)<br>
+      • Carmine (INS 120)` },
+    { keys: ['preservative','preserve'], answer: `<strong>🧪 Preservatives — FSSAI Overview:</strong><br><br>
+      <strong>🔴 BANNED:</strong><br>
+      • Formalin/Formaldehyde — illegally used in fish<br><br>
+      <strong>🟠 RESTRICTED (with limits):</strong><br>
+      • Sodium Benzoate (INS 211) — 200mg/kg in drinks<br>
+      • Sulfites (INS 220-228) — Must declare if >10mg/kg<br>
+      • Sodium Nitrite (INS 250) — 200mg/kg in cured meat<br>
+      • BHA/BHT — 200mg/kg of fat<br><br>
+      <strong>🟢 SAFE/Natural:</strong><br>
+      • Nisin (INS 234) — Natural bacteriocin<br>
+      • Natamycin (INS 235) — Natural antifungal<br>
+      • Acetic acid/Vinegar (INS 260)<br>
+      • Salt, sugar, citric acid — traditional preservatives` }
+  ];
+
+  for (const qa_item of qa) {
+    if (qa_item.keys.some(k => t.includes(k))) {
+      return qa_item.answer;
+    }
+  }
+
+  return `<strong>📴 Offline Mode</strong><br><br>I can help with these topics offline:<br><br>
+    • <strong>"Analyze [ingredients]"</strong> — Check ingredients against FSSAI database<br>
+    • <strong>"What to avoid?"</strong> — Banned/harmful ingredients list<br>
+    • <strong>"Allergens"</strong> — FSSAI mandatory allergen declaration<br>
+    • <strong>"Sugar / Colours / Preservatives"</strong> — Category guides<br>
+    • <strong>"What is FSSAI?"</strong> — Regulation overview<br><br>
+    For full AI-powered analysis, connect to the internet! 🌐`;
+}
+
+async function sendTextToAI(userText) {
+  const sendBtn = document.getElementById('send-btn');
+  sendBtn.disabled = true;
+  addTypingIndicator();
+
+  chatHistory.push({ role: 'user', content: userText });
+
+  try {
+    const messages = [
+      { role: 'system', content: SYSTEM_PROMPT },
+      ...chatHistory.slice(-20)
+    ];
+
+    const response = await fetch(GROQ_URL, {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + GROQ_API_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: TEXT_MODEL,
+        messages: messages,
+        temperature: 0.6,
+        max_tokens: 2048,
+        top_p: 0.9
+      })
+    });
+
+    const data = await response.json();
+    removeTypingIndicator();
+
+    if (data.choices && data.choices[0]) {
+      const aiText = data.choices[0].message.content;
+      chatHistory.push({ role: 'assistant', content: aiText });
+      addChatMsg('ai', aiText);
+
+      // Cache the response for offline use
+      cacheChatResponse(userText, aiText);
+      saveScanHistory({ query: userText, mode: 'online', type: 'text' });
+    } else if (data.error) {
+      // Fallback to offline
+      removeTypingIndicator();
+      addChatMsg('system', '⚠️ AI unavailable. Switching to offline mode...');
+      const isIng = looksLikeIngredients(userText);
+      if (isIng) {
+        const result = await offlineAnalyze(userText);
+        addChatMsg('ai-offline', result, true);
+      } else {
+        const answer = answerGeneralOffline(userText);
+        addChatMsg('ai-offline', answer, true);
+      }
+    }
+  } catch (err) {
+    removeTypingIndicator();
+    // Network error — go offline
+    isOnline = false;
+    updateOnlineStatus();
+    addChatMsg('system', '📴 Network error. Using offline analysis...');
+    const isIng = looksLikeIngredients(userText);
+    if (isIng) {
+      const result = await offlineAnalyze(userText);
+      addChatMsg('ai-offline', result, true);
+    } else {
+      const cached = await getCachedResponse(userText);
+      if (cached) {
+        addChatMsg('ai', cached.response);
+        addChatMsg('system', '💾 From cache');
+      } else {
+        const answer = answerGeneralOffline(userText);
+        addChatMsg('ai-offline', answer, true);
+      }
+    }
+  }
+
+  sendBtn.disabled = false;
+}
+
+async function analyzeImageWithAI(promptText) {
+  const sendBtn = document.getElementById('send-btn');
+  sendBtn.disabled = true;
+  addTypingIndicator();
+
+  try {
+    const messages = [
+      { role: 'system', content: SYSTEM_PROMPT },
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: promptText },
+          { type: 'image_url', image_url: { url: capturedImageBase64 } }
+        ]
+      }
+    ];
+
+    const response = await fetch(GROQ_URL, {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + GROQ_API_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: VISION_MODEL,
+        messages: messages,
+        temperature: 0.5,
+        max_tokens: 2048,
+        top_p: 0.9
+      })
+    });
+
+    const data = await response.json();
+    removeTypingIndicator();
+
+    if (data.choices && data.choices[0]) {
+      const aiText = data.choices[0].message.content;
+      chatHistory.push({ role: 'assistant', content: aiText });
+      addChatMsg('ai', aiText);
+      saveScanHistory({ query: '📸 Image analysis', mode: 'online', type: 'image' });
+    } else if (data.error) {
+      addChatMsg('system', '⚠️ Vision AI Error: ' + (data.error.message || 'Could not analyze image. Try typing the ingredients manually.'));
+    }
+  } catch (err) {
+    removeTypingIndicator();
+    addChatMsg('system', '⚠️ Network error. Please type the ingredients for offline analysis.');
+  }
+
+  sendBtn.disabled = false;
+}
+
+
+// ══════════════════════════════════════════════
+//  QUICK ACTIONS
+// ══════════════════════════════════════════════
+const DEMO_INGREDIENTS = {
+  cola: "water, sugar, caramel color (INS 150d), phosphoric acid, natural flavors, caffeine, sodium benzoate, citric acid",
+  chips: "potatoes, sunflower oil, salt, monosodium glutamate (MSG), artificial flavors, yellow 5 (tartrazine), sunset yellow, TBHQ",
+  cookie: "wheat flour (maida), sugar, butter, eggs, cocoa, vanilla, sodium benzoate, BHA, BHT, soy lecithin, partially hydrogenated oil",
+  juice: "water, sugar, concentrated orange juice, citric acid, ascorbic acid, beta-carotene, sodium benzoate, potassium sorbate, sunset yellow"
+};
+
+function sendQuickDemo(key) {
+  const ingredients = DEMO_INGREDIENTS[key];
+  if (!ingredients) return;
+  addChatMsg('user', 'Analyze these ingredients for FSSAI compliance:\n' + ingredients);
+
+  if (isOnline) {
+    sendTextToAI('Analyze these ingredients for FSSAI compliance. Give me the full safety report with score, grade, each flagged ingredient with severity, allergens detected, and final verdict:\n\n' + ingredients);
+  } else {
+    (async () => {
+      addTypingIndicator();
+      await new Promise(r => setTimeout(r, 800));
+      removeTypingIndicator();
+      const result = await offlineAnalyze(ingredients);
+      addChatMsg('ai-offline', result, true);
+    })();
+  }
+}
+
+function sendQuickMsg(msg) {
+  addChatMsg('user', msg);
+  if (isOnline) {
+    sendTextToAI(msg);
+  } else {
+    (async () => {
+      addTypingIndicator();
+      await new Promise(r => setTimeout(r, 500));
+      removeTypingIndicator();
+      const answer = answerGeneralOffline(msg);
+      addChatMsg('ai-offline', answer, true);
+    })();
+  }
+}
+
+
+// ══════════════════════════════════════════════
+//  DATABASE BROWSER
+// ══════════════════════════════════════════════
+let currentDBFilter = 'all';
+
+async function renderDBList(filter, searchQuery) {
+  const list = document.getElementById('db-list');
+  let items = await getAllIngredients();
+
+  // Apply filter
+  const f = filter || currentDBFilter;
+  if (f === 'banned') items = items.filter(i => i.status === 'banned' || i.severity === 'high');
+  else if (f === 'restricted') items = items.filter(i => i.status === 'restricted' || i.status === 'allergen');
+  else if (f === 'safe') items = items.filter(i => i.status === 'permitted' || i.severity === 'safe');
+
+  // Apply search
+  if (searchQuery) {
+    const q = searchQuery.toLowerCase();
+    items = items.filter(i =>
+      i.name.toLowerCase().includes(q) ||
+      (i.aliases && i.aliases.some(a => a.includes(q))) ||
+      (i.ins && i.ins.toLowerCase().includes(q)) ||
+      (i.category && i.category.toLowerCase().includes(q))
+    );
+  }
+
+  // Sort: high risk first
+  const order = { high: 0, medium: 1, low: 2, safe: 3, unknown: 4 };
+  items.sort((a, b) => (order[a.severity] || 4) - (order[b.severity] || 4));
+
+  // Update stats
+  const all = await getAllIngredients();
+  document.getElementById('stat-banned').textContent = all.filter(i => i.status === 'banned').length;
+  document.getElementById('stat-restricted').textContent = all.filter(i => i.status === 'restricted' || i.status === 'allergen').length;
+  document.getElementById('stat-safe').textContent = all.filter(i => i.status === 'permitted').length;
+
+  // Render
+  let html = '';
+  if (items.length === 0) {
+    html = '<div style="text-align:center;padding:40px;color:var(--muted);">No ingredients found</div>';
+  }
+
+  for (const item of items) {
+    const dotClass = item.severity === 'high' ? 'high' : item.severity === 'medium' ? 'medium' : item.severity === 'low' ? 'low' : 'safe';
+    const statusTag = item.status === 'banned' ? '<span class="db-tag banned">BANNED</span>' :
+                       item.status === 'restricted' ? '<span class="db-tag restricted">RESTRICTED</span>' :
+                       item.status === 'allergen' ? '<span class="db-tag caution">ALLERGEN</span>' :
+                       '<span class="db-tag permitted">PERMITTED</span>';
+
+    html += `<div class="db-item" onclick="showIngredientDetail('${item.name.replace(/'/g, "\\'")}')">
+      <div class="db-item-head">
+        <div class="db-item-dot ${dotClass}"></div>
+        <div class="db-item-name">${item.name}</div>
+        ${item.ins && item.ins !== '-' ? `<div class="db-item-ins">${item.ins}</div>` : ''}
+      </div>
+      <div class="db-item-desc">${item.healthConcern ? item.healthConcern.substring(0, 100) + '…' : item.category}</div>
+      <div class="db-item-tags">
+        ${statusTag}
+        <span class="db-tag" style="background:rgba(255,255,255,0.03);color:var(--muted);">${item.category}</span>
+      </div>
+    </div>`;
+  }
+
+  list.innerHTML = html;
+}
+
+function filterDB(query) {
+  renderDBList(currentDBFilter, query);
+}
+
+function switchDBTab(tab, el) {
+  currentDBFilter = tab;
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  const search = document.getElementById('db-search').value;
+  renderDBList(tab, search);
+}
+
+function showIngredientDetail(name) {
+  // Quick detail — add to chat
+  goTo('chat');
+  if (isOnline) {
+    addChatMsg('user', `Tell me everything about "${name}" — FSSAI status, health concerns, limits, and alternatives.`);
+    sendTextToAI(`Give me a detailed FSSAI analysis of the ingredient/additive "${name}". Include: FSSAI status, INS number, permitted limits, health concerns, scientific evidence, and safer alternatives. Be thorough.`);
+  } else {
+    (async () => {
+      const results = await searchIngredients(name);
+      if (results.length > 0) {
+        const r = results[0];
+        const sev = { high: '🔴 HIGH RISK', medium: '🟠 MEDIUM RISK', low: '🟡 LOW RISK', safe: '🟢 SAFE' };
+        let html = `<strong>${r.name}</strong> ${r.ins && r.ins !== '-' ? `(${r.ins})` : ''}<br><br>`;
+        html += `<strong>Category:</strong> ${r.category}<br>`;
+        html += `<strong>Severity:</strong> ${sev[r.severity] || '⚪ Unknown'}<br>`;
+        html += `<strong>FSSAI Status:</strong> ${r.fssaiStatus}<br>`;
+        if (r.maxLimit) html += `<strong>Max Limit:</strong> ${r.maxLimit}<br>`;
+        html += `<br><strong>Health Concern:</strong><br>${r.healthConcern}<br>`;
+        if (r.alternatives) html += `<br><strong>✅ Alternatives:</strong> ${r.alternatives}`;
+        addChatMsg('ai-offline', html, true);
+      } else {
+        addChatMsg('system', `"${name}" not found in offline database. Go online for AI analysis.`);
+      }
+    })();
+  }
+}
+
+
+// ══════════════════════════════════════════════
+//  LANGUAGE / i18n SYSTEM
+// ══════════════════════════════════════════════
+let currentLang = 'en';
+
+const TRANSLATIONS = {
+  en: {
+    eyebrow:         'FSSAI · India',
+    tagline:         "Know what's in your food,<br>before it's too late.",
+    scanBtn:         'Start Scanner',
+    scanSub:         'Snap or type any ingredient list',
+    fssaiTitle:      'FSSAI Standards',
+    fssaiSub:        'Check ingredient compliance',
+    chatTitle:       'Chatbot',
+    chatSub:         'Get instant analysis and insights',
+    camTitle:        'Live Camera',
+    camSub:          'Scan food items in real-time',
+    nutriRef:        'Quick nutrition ref',
+    protein:         'Protein',
+    calories:        'Calories',
+    perDay:          'per day (avg adult)',
+    proteinTap:      'Tap to learn more about protein',
+    calorieTap:      'Tap to understand calorie labels',
+    demoBtn:         '→ Try a demo analysis',
+    chatHeader:      'NutriScan',
+    camPlaceholder:  'Camera / Upload preview',
+    camBtn:          '📷 Camera',
+    uploadBtn:       '📁 Upload',
+    captureBtn:      '⏺ Capture',
+    closeBtn:        '✕ Close',
+    qSoda:           '🥤 Soda',
+    qChips:          '🍟 Chips',
+    qCookie:         '🍪 Cookie',
+    qJuice:          '🧃 Juice',
+    qAvoid:          '⚠️ Avoid?',
+    welcome:         '👋 Hi! I\'m NutriScan. Send me food label photos or type ingredients. I work <strong>online</strong> (AI) and <strong>offline</strong> (local FSSAI database)!',
+    inputPlaceholder:'Type ingredients or ask about food safety…',
+    statusOnline:    'ONLINE • AI + LOCAL DB',
+    statusOffline:   'OFFLINE • LOCAL DB ONLY',
+    dbTitle:         'Ingredient DB',
+    dbSearch:        '🔍 Search ingredients, additives, E-numbers…',
+  },
+  hi: {
+    eyebrow:         'FSSAI · भारत',
+    tagline:         'जानिए आपके खाने में क्या है,<br>बहुत देर होने से पहले।',
+    scanBtn:         'स्कैनर शुरू करें',
+    scanSub:         'सामग्री सूची टाइप करें या फोटो लें',
+    fssaiTitle:      'FSSAI मानक',
+    fssaiSub:        'सामग्री की अनुपालना जांचें',
+    chatTitle:       'चैटबॉट',
+    chatSub:         'तुरंत विश्लेषण और जानकारी पाएं',
+    camTitle:        'लाइव कैमरा',
+    camSub:          'खाद्य पदार्थों को रियल-टाइम में स्कैन करें',
+    nutriRef:        'त्वरित पोषण संदर्भ',
+    protein:         'प्रोटीन',
+    calories:        'कैलोरी',
+    perDay:          'प्रति दिन (औसत वयस्क)',
+    proteinTap:      'प्रोटीन के बारे में और जानें',
+    calorieTap:      'कैलोरी लेबल समझें',
+    demoBtn:         '→ डेमो विश्लेषण देखें',
+    chatHeader:      'NutriScan',
+    camPlaceholder:  'कैमरा / अपलोड प्रीव्यू',
+    camBtn:          '📷 कैमरा',
+    uploadBtn:       '📁 अपलोड',
+    captureBtn:      '⏺ फोटो लें',
+    closeBtn:        '✕ बंद करें',
+    qSoda:           '🥤 सोडा',
+    qChips:          '🍟 चिप्स',
+    qCookie:         '🍪 कुकी',
+    qJuice:          '🧃 जूस',
+    qAvoid:          '⚠️ क्या न खाएं?',
+    welcome:         '👋 नमस्ते! मैं NutriScan हूं। खाने के लेबल की फोटो भेजें या सामग्री टाइप करें। मैं <strong>ऑनलाइन</strong> (AI) और <strong>ऑफलाइन</strong> (FSSAI डेटाबेस) दोनों में काम करता हूं!',
+    inputPlaceholder:'सामग्री टाइप करें या खाद्य सुरक्षा के बारे में पूछें…',
+    statusOnline:    'ऑनलाइन • AI + लोकल DB',
+    statusOffline:   'ऑफलाइन • केवल लोकल DB',
+    dbTitle:         'सामग्री DB',
+    dbSearch:        '🔍 सामग्री, योजक, E-नंबर खोजें…',
+  }
+};
+
+function setLang(lang) {
+  currentLang = lang;
+
+  // Toggle button states
+  document.getElementById('lang-en').classList.toggle('active', lang === 'en');
+  document.getElementById('lang-hi').classList.toggle('active', lang === 'hi');
+
+  const t = TRANSLATIONS[lang];
+
+  // Update all data-i18n elements (innerHTML for those with HTML tags)
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if (t[key] !== undefined) {
+      el.innerHTML = t[key];
+    }
+  });
+
+  // Update placeholders
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+    const key = el.getAttribute('data-i18n-placeholder');
+    if (t[key] !== undefined) el.placeholder = t[key];
+  });
+
+  // Update DB search placeholder
+  const dbSearch = document.getElementById('db-search');
+  if (dbSearch) dbSearch.placeholder = t.dbSearch;
+
+  // Update DB screen title
+  const dbTitle = document.querySelector('#screen-database .screen-title');
+  if (dbTitle) dbTitle.textContent = t.dbTitle;
+
+  // Update status bar text
+  updateOnlineStatus();
+}
+
+// Patch updateOnlineStatus to respect language
+const _origUpdateOnlineStatus = updateOnlineStatus;
+updateOnlineStatus = function() {
+  isOnline = navigator.onLine;
+  const bar = document.getElementById('status-bar');
+  const textEl = document.getElementById('status-text');
+  const badge = document.getElementById('chat-mode-badge');
+  const t = TRANSLATIONS[currentLang] || TRANSLATIONS.en;
+
+  if (isOnline) {
+    bar.className = 'status-bar online';
+    textEl.textContent = t.statusOnline;
+    if (badge) { badge.style.color = 'var(--accent)'; badge.textContent = currentLang === 'hi' ? 'ऑनलाइन' : 'ONLINE'; }
+  } else {
+    bar.className = 'status-bar offline';
+    textEl.textContent = t.statusOffline;
+    if (badge) { badge.style.color = 'var(--warn-med)'; badge.textContent = currentLang === 'hi' ? 'ऑफलाइन' : 'OFFLINE'; }
+  }
+};
+
+// Build language-aware system prompt
+function getSystemPrompt() {
+  const langInstruction = currentLang === 'hi'
+    ? '\n\nIMPORTANT LANGUAGE RULE: The user has selected Hindi. You MUST respond entirely in Hindi (हिंदी). All ingredient names, explanations, verdicts, and nutrition notes must be in Hindi. Keep technical terms like FSSAI, INS numbers, and ingredient chemical names in English/Latin as they are standard, but all descriptive text must be in Hindi.'
+    : '';
+  return SYSTEM_PROMPT + langInstruction;
+}
+
+// Override sendTextToAI to use language-aware prompt
+const _origSendTextToAI = sendTextToAI;
+sendTextToAI = async function(userText) {
+  const sendBtn = document.getElementById('send-btn');
+  sendBtn.disabled = true;
+  addTypingIndicator();
+  chatHistory.push({ role: 'user', content: userText });
+  try {
+    const messages = [
+      { role: 'system', content: getSystemPrompt() },
+      ...chatHistory.slice(-20)
+    ];
+    const response = await fetch(GROQ_URL, {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + GROQ_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: TEXT_MODEL, messages, temperature: 0.6, max_tokens: 2048, top_p: 0.9 })
+    });
+    const data = await response.json();
+    removeTypingIndicator();
+    if (data.choices && data.choices[0]) {
+      const aiText = data.choices[0].message.content;
+      chatHistory.push({ role: 'assistant', content: aiText });
+      addChatMsg('ai', aiText);
+      cacheChatResponse(userText, aiText);
+      saveScanHistory({ query: userText, mode: 'online', type: 'text' });
+    } else if (data.error) {
+      removeTypingIndicator();
+      addChatMsg('system', currentLang === 'hi' ? '⚠️ AI उपलब्ध नहीं। ऑफलाइन मोड में जा रहे हैं...' : '⚠️ AI unavailable. Switching to offline mode...');
+      const isIng = looksLikeIngredients(userText);
+      if (isIng) { const result = await offlineAnalyze(userText); addChatMsg('ai-offline', result, true); }
+      else { const answer = answerGeneralOffline(userText); addChatMsg('ai-offline', answer, true); }
+    }
+  } catch (err) {
+    removeTypingIndicator();
+    isOnline = false; updateOnlineStatus();
+    addChatMsg('system', currentLang === 'hi' ? '📴 नेटवर्क त्रुटि। ऑफलाइन विश्लेषण...' : '📴 Network error. Using offline analysis...');
+    const isIng = looksLikeIngredients(userText);
+    if (isIng) { const result = await offlineAnalyze(userText); addChatMsg('ai-offline', result, true); }
+    else { const answer = answerGeneralOffline(userText); addChatMsg('ai-offline', answer, true); }
+  }
+  sendBtn.disabled = false;
+};
+
+
+// ══════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', async () => {
+  // Auto-resize textarea
+  const input = document.getElementById('chat-input');
+  if (input) {
+    input.addEventListener('input', () => {
+      input.style.height = 'auto';
+      input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+    });
+  }
+
+  // Initialize DB
+  try {
+    await openDB();
+    await seedDB();
+    console.log('✅ NutriScan DB initialized with', INGREDIENT_DB.length, 'ingredients');
+  } catch (err) {
+    console.error('❌ DB init error:', err);
+  }
+
+  // Update status
+  updateOnlineStatus();
+
+  // Apply default language
+  setLang('en');
+});
+</script>
+</body>
+</html>
